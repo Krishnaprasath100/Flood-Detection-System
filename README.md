@@ -40,11 +40,14 @@ Flooding is among the most catastrophic and economically devastating climate-ind
 
 ## 3. Technology Stack
 
-- **Computer Vision & Image Processing**: Python 3.12, OpenCV 5.0 (Headless), NumPy, Pillow, SciPy.
-- **Backend & REST APIs**: Flask 3.1, Flask-CORS, Werkzeug, Python `smtplib` & `email`.
-- **Database**: SQLite3 (`backend/database/riverguard.db`).
-- **Frontend Architecture**: HTML5 semantic markup, Vanilla CSS with custom glassmorphism design tokens, Modern JavaScript (ES6+), Chart.js, FontAwesome 6.5.
-- **Typography**: Poppins, Inter, JetBrains Mono.
+- **Backend Runtime & REST APIs**: Python 3.12 + Flask 3.1, Flask-CORS, Werkzeug.
+- **Image Processing Engine**: OpenCV 5.1 (Headless) + NumPy + Pillow.
+- **Water Body & Flood Segmentation**: YOLO11 Segmentation (`yolo11n-seg` via Ultralytics).
+- **Flood Prediction & Modeling**: Scikit-Learn (Polynomial Ridge Regression Pipeline).
+- **Mathematical & Time-Series Analysis**: SciPy (statistical dispersion, t-distribution, linregress) + Pandas (DataFrames, rolling trends, delta metrics).
+- **Database & Persistence**: SQLite3 (`backend/database/riverguard.db`).
+- **Frontend Architecture**: HTML5 semantic markup, Modern JavaScript (ES6+), Vanilla CSS with responsive glassmorphism design tokens, Chart.js, FontAwesome 6.5.
+- **Typography**: Plus Jakarta Sans, Inter, JetBrains Mono.
 
 ---
 

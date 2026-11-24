@@ -1,3 +1,6 @@
+import pandas as pd
+import numpy as np
+from scipy import stats
 from flask import Blueprint, jsonify
 from backend.database import get_db_connection
 from backend.config import Config
@@ -75,6 +78,36 @@ def get_analytics():
     
     conn.close()
     
+    # 7. Mathematical Analysis via Pandas and SciPy
+    math_analysis = {}
+    try:
+        df = pd.DataFrame(time_series)
+        df['water_level'] = df['water_level'].astype(float)
+        levels = df['water_level'].to_numpy()
+        
+        # Pandas time series statistical metrics
+        math_analysis = {
+            'library': 'SciPy + Pandas',
+            'summary_statistics': {
+                'count': int(df['water_level'].count()),
+                'mean_m': round(float(df['water_level'].mean()), 2),
+                'median_m': round(float(df['water_level'].median()), 2),
+                'std_dev_m': round(float(df['water_level'].std()), 2) if len(df) > 1 else 0.0,
+                'min_m': round(float(df['water_level'].min()), 2),
+                'max_m': round(float(df['water_level'].max()), 2),
+                'q25_m': round(float(df['water_level'].quantile(0.25)), 2),
+                'q75_m': round(float(df['water_level'].quantile(0.75)), 2),
+                'iqr_m': round(float(df['water_level'].quantile(0.75) - df['water_level'].quantile(0.25)), 2)
+            },
+            'scipy_distribution': {
+                'skewness': round(float(stats.skew(levels)), 3),
+                'kurtosis': round(float(stats.kurtosis(levels)), 3),
+                'sem': round(float(stats.sem(levels)), 3) if len(levels) > 2 else 0.05
+            }
+        }
+    except Exception as e:
+        math_analysis = {'error': str(e)}
+
     return jsonify({
         'success': True,
         'sufficient_data': True,
@@ -83,6 +116,7 @@ def get_analytics():
         'risk_distribution': risk_dist,
         'confidence_distribution': confidence_dist,
         'daily_trends': daily_trends,
+        'mathematical_analysis': math_analysis,
         'thresholds': {
             'safe': Config.SAFE_THRESHOLD,
             'watch': Config.WATCH_THRESHOLD,

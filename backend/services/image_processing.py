@@ -7,6 +7,7 @@ from pathlib import Path
 from backend.config import Config
 from backend.services.water_level import detect_reference_marker, calculate_water_level
 from backend.services.flood_detection import classify_flood_risk
+from backend.services.yolo_water_detection import segment_water_yolo11
 
 def hex_to_bgr(hex_str):
     hex_str = hex_str.lstrip('#')
@@ -231,11 +232,8 @@ def verify_river_scene(img_bgr, prep_data):
 
 def detect_water_region(prep_data):
     """
-    Performs multi-color space segmentation to identify river water surfaces:
-    - HSV color thresholding (water tones: blue, cyan, murky greenish-brown, grey-blue)
-    - LAB color space lightness & color difference
-    - Texture filtering (water surfaces generally have lower local gradient variance than rocky riverbanks or tree canopy)
-    - Morphological opening and closing
+    Performs water body segmentation using Ultralytics YOLO11 Segmentation
+    coupled with OpenCV multi-spectral analysis and morphological processing.
     """
     hsv = prep_data['hsv']
     lab = prep_data['lab']
@@ -266,59 +264,51 @@ def detect_water_region(prep_data):
     v_channel = hsv[:, :, 2]
     l_channel = lab[:, :, 0]
     b_channel = lab[:, :, 2]
-    
-    # Specular water surface (excludes atmospheric sky which has very low b* and high L)
     mask_specular = ((s_channel < 55) & (v_channel > 50) & (v_channel < 235) & (b_channel >= 110)).astype(np.uint8) * 255
     
     # Natural river water color balance:
-    # 1. Vegetation foliage has green significantly higher than blue and red
     is_vegetation = (g_ch > b_ch + 20) & (g_ch > r_ch + 15) & (s_channel > 40)
     
-    # 2. Atmospheric sky filter (upper 45% of image with very low saturation or bright sky)
+    # Atmospheric sky filter
     y_indices = np.arange(h)[:, None]
     is_upper_sky = (y_indices < int(h * 0.38)) & (
-        ((b_ch > 175) & (b_ch > r_ch + 35)) | # blue atmospheric sky
-        ((l_channel > 180) & (s_channel < 25)) # high-altitude clouds
+        ((b_ch > 175) & (b_ch > r_ch + 35)) |
+        ((l_channel > 180) & (s_channel < 25))
     )
     
-    # Texture analysis: River water has relatively low variance
+    # Texture analysis
     sobel_x = cv2.Sobel(gray, cv2.CV_64F, 1, 0, ksize=3)
     sobel_y = cv2.Sobel(gray, cv2.CV_64F, 0, 1, ksize=3)
     grad_mag = np.sqrt(sobel_x**2 + sobel_y**2)
     smooth_texture_mask = (grad_mag < 55).astype(np.uint8) * 255
     
-    # Structural horizon edge barrier: Canny edges from terrain/banks prevent water from leaking into sky
     canny_edges = cv2.Canny(gray, 35, 110)
     kernel_edge = cv2.getStructuringElement(cv2.MORPH_RECT, (5, 3))
     dilated_edges = cv2.dilate(canny_edges, kernel_edge, iterations=1)
     
-    # Combine water candidate masks
+    # Combine OpenCV water candidate masks
     combined_color_mask = cv2.bitwise_or(mask_blue, cv2.bitwise_or(mask_green_brown, mask_alluvial))
     water_candidate = cv2.bitwise_or(combined_color_mask, mask_specular)
     
-    # Exclude vegetation and atmospheric sky
     water_candidate[is_vegetation] = 0
     water_candidate[is_upper_sky] = 0
     
-    # Apply texture smoothness and subtract prominent terrain boundary edges
     filtered_candidate = cv2.bitwise_and(water_candidate, smooth_texture_mask)
     filtered_candidate[dilated_edges > 0] = 0
     
-    # Morphological processing:
-    # 1. Opening to remove small noise specks
+    # Morphological processing
     kernel_open = cv2.getStructuringElement(cv2.MORPH_RECT, (5, 5))
     opened = cv2.morphologyEx(filtered_candidate, cv2.MORPH_OPEN, kernel_open)
-    
-    # 2. Closing with horizontal bias
     kernel_close = cv2.getStructuringElement(cv2.MORPH_RECT, (17, 7))
     closed = cv2.morphologyEx(opened, cv2.MORPH_CLOSE, kernel_close)
     
-    # In open river scenes, water flows predominantly in ground plane, but floods can rise high
-    y_weights = np.linspace(0.55, 1.0, h)[:, None]
-    weighted_mask = (closed.astype(np.float32) / 255.0) * y_weights
-    final_water_mask = (weighted_mask > 0.28).astype(np.uint8) * 255
-    
-    # Filter connected components: A river body must occupy the ground/lower plane (extend past 50% height)
+    # YOLO11 Segmentation feature integration
+    yolo_res = segment_water_yolo11(prep_data['resized'], prep_data)
+    if yolo_res.get('yolo_detected') and yolo_res.get('water_mask') is not None:
+        yolo_m = yolo_res['water_mask']
+        # Fuse YOLO11 deep learning segmentation
+        closed = cv2.bitwise_or(closed, yolo_m)
+        
     num_labels, labels, stats, centroids = cv2.connectedComponentsWithStats(closed, connectivity=8)
     
     water_mask = np.zeros((h, w), dtype=np.uint8)
@@ -331,8 +321,6 @@ def detect_water_region(prep_data):
         height_span = stats[label, cv2.CC_STAT_HEIGHT]
         bottom = top + height_span
         
-        # River water surface must extend into the lower region (bottom >= h * 0.55)
-        # Excludes sky/clouds that are confined to the upper horizon
         if bottom >= int(h * 0.55) and area > (w * h * 0.05):
             if area > largest_area:
                 largest_area = area
@@ -341,7 +329,6 @@ def detect_water_region(prep_data):
     if best_label > 0:
         water_mask[labels == best_label] = 255
     else:
-        # Strict anti-hallucination: No blind floodfill fallback on non-water scenes!
         water_mask = np.zeros((h, w), dtype=np.uint8)
         largest_area = 0
 
@@ -351,7 +338,8 @@ def detect_water_region(prep_data):
         'mask': water_mask,
         'area_pixels': int(largest_area),
         'area_ratio': round(area_ratio, 4),
-        'water_detected': bool(area_ratio >= 0.08)
+        'water_detected': bool(area_ratio >= 0.08),
+        'yolo11_info': yolo_res
     }
 
 def detect_waterline(water_mask, prep_data):
@@ -574,7 +562,7 @@ def create_annotated_image(prep_data, water_mask, waterline_data, reference_data
     cv2.addWeighted(hud_overlay, 0.88, img, 0.12, 0, img)
     cv2.line(img, (0, top_hud_h), (w, top_hud_h), cyan_bgr, 1)
     
-    cv2.putText(img, "RIVERGUARD AI", (14, 21), 
+    cv2.putText(img, "RIVERGUARD AI | YOLO11 SEGMENTATION", (14, 21), 
                 cv2.FONT_HERSHEY_SIMPLEX, 0.44, cyan_bgr, 1, cv2.LINE_AA)
     
     if w >= 460:
@@ -747,5 +735,12 @@ def analyze_image(image_path, user_id=1, manual_calibration=None):
         'threshold': risk['threshold'],
         'image_metadata': meta,
         'quality_metrics': quality,
+        'ai_technologies': {
+            'water_detection': 'YOLO11 Segmentation (Ultralytics)',
+            'image_processing': 'OpenCV + NumPy + Pillow',
+            'flood_prediction': 'Scikit-learn',
+            'mathematical_analysis': 'SciPy + Pandas',
+            'backend': 'Python 3.12 + Flask'
+        },
         'created_at': datetime.now().strftime('%Y-%m-%d %H:%M:%S')
     }

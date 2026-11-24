@@ -35,3 +35,7 @@ desktop.ini
 skills/
 .claude/
 
+# Neural network weights
+*.pt
+*.pth
+
