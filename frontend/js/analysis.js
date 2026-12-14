@@ -81,7 +81,7 @@ function renderAnalysisView(data) {
     const lvl = parseFloat(data.water_level);
     if (levelEl) levelEl.innerHTML = `${lvl.toFixed(2)} <span style="font-size:16px; color:var(--text-muted);">m</span>`;
   } else {
-    if (levelEl) levelEl.innerHTML = `<span style="font-size:18px; font-weight:700; color:#FACC15; font-family:'DM Sans', sans-serif;">Normal Water Level</span>`;
+    if (levelEl) levelEl.innerHTML = `<span style="font-size:18px; font-weight:700; color:#FACC15; font-family:'IBM Plex Sans', sans-serif;">Normal Water Level</span>`;
   }
 
   if (statusBadge) {

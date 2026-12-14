@@ -146,7 +146,7 @@ function renderHistoryList() {
       <div class="timeline-card" style="border-left: 4.5px solid ${badgeColor};">
         <div class="timeline-card-header">
           <div>
-            <div style="display:inline-block; font-family:'DM Sans', sans-serif; font-size:11px; font-weight:700; color:#0284C7; letter-spacing:0.5px; margin-bottom:4px; text-transform:uppercase;">
+            <div style="display:inline-block; font-family:'IBM Plex Sans', sans-serif; font-size:11px; font-weight:700; color:#0284C7; letter-spacing:0.5px; margin-bottom:4px; text-transform:uppercase;">
               RiverGuard AI &bull; Telemetry Dispatch Log
             </div>
             <h3 style="font-size:17px; font-weight:700; color:var(--text); margin:0; display:flex; align-items:center; gap:10px; flex-wrap:wrap;">
