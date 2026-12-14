@@ -1,920 +1,655 @@
 /**
- * RiverGuard AI — Cinematically Color-Graded 60fps Hydrological Observatory Canvas (intro.js)
- * Renders a richly detailed, realistic river-basin & flood-monitoring landscape:
- *  - Atmospheric sunlit sky gradient, subtle sun rays, shaded clouds & gliding birds
- *  - 3-plane realistic craggy mountains with sunlit/shaded facets & atmospheric mist
- *  - Lush forested foothills, swaying pine & leafy trees, riverbank boulders & reeds
- *  - Shaded concrete dam with arched spillway gates, cascading water & rising mist
- *  - Hydrological Station Control Cabin, Pole-Mounted Optical CCTV Camera, Solar Sensor Tower & Staff Gauge
- *  - Floating Hydrological Telemetry Buoy bobbing on the river
- *  - Rich color-graded translucent river water with reflections, swimming fish, bubbles & AI waterline lock
+ * RiverGuard AI — Realistic 60fps Hydrological Surveillance Intro Animation
+ * Fractal-ridged snow-capped mountains, layered pine forests, control house,
+ * concrete dam with cascading spillway & mist spray, pole-mounted CCTV camera
+ * with optical scan beam, solar IoT sensor mast, rippled mirror water reflection,
+ * sunlight shafts, swimming fish, floating buoy, metric staff gauge & live lock badge.
  */
-
 (function () {
+  'use strict';
+
   const canvas = document.getElementById('river-canvas');
   const stage = document.getElementById('introStage');
-  let redirected = false;
+  if (!canvas) return;
 
-  function goToLogin() {
-    if (redirected) return;
-    redirected = true;
+  const ctx = canvas.getContext('2d');
+  const W = 1920, H = 912, WL = 655; // design size and base waterline
+
+  const scene = document.createElement('canvas'); // everything above the water
+  const sctx = scene.getContext('2d');
+  const land = document.createElement('canvas');  // static mountains, forests, bank & cabin
+  const lctx = land.getContext('2d');
+
+  let S = 1, OX = 0, OY = 0;
+
+  /* ---------- Splash Navigation & Smooth Exit ---------- */
+  let navigated = false;
+  const params = new URLSearchParams(window.location.search);
+  const fromLogin = params.get('from') === 'login';
+  const hasToken = !!(
+    localStorage.getItem('rg_token') ||
+    localStorage.getItem('token') ||
+    sessionStorage.getItem('rg_token')
+  );
+  const destination = (!fromLogin && hasToken) ? 'index.html' : 'login.html';
+
+  function navigateToDestination() {
+    if (navigated) return;
+    navigated = true;
     document.body.classList.add('intro-exiting');
-    setTimeout(() => {
-      window.location.replace('login.html');
-    }, 460);
+    setTimeout(function () {
+      window.location.replace(destination);
+    }, 440);
   }
+
+  // Auto-transition once the progress bar completes (~5.45s)
+  const autoTimer = setTimeout(navigateToDestination, 5450);
 
   if (stage) {
-    stage.addEventListener('click', goToLogin);
-    stage.addEventListener('keydown', (e) => {
+    stage.addEventListener('click', function () {
+      clearTimeout(autoTimer);
+      navigateToDestination();
+    });
+    stage.addEventListener('keydown', function (e) {
       if (e.key === 'Enter' || e.key === ' ') {
         e.preventDefault();
-        goToLogin();
+        clearTimeout(autoTimer);
+        navigateToDestination();
       }
     });
   }
 
-  // Auto-transition synchronized with the 5.35s progress bar
-  setTimeout(goToLogin, 5450);
+  /* ---------- Helpers ---------- */
+  let seed = 7;
+  const srand = () => (seed = (seed * 16807) % 2147483647) / 2147483647;
+  const rand = (a, b) => a + Math.random() * (b - a);
 
-  if (!canvas || !canvas.getContext) return;
-  const ctx = canvas.getContext('2d');
+  function grad(g, x0, y0, x1, y1, stops) {
+    const gr = g.createLinearGradient(x0, y0, x1, y1);
+    stops.forEach((c, i) => gr.addColorStop(i / (stops.length - 1), c));
+    return gr;
+  }
 
-  let W = 0;
-  let H = 0;
-  let dpr = Math.min(window.devicePixelRatio || 1, 2);
+  function poly(g, pts, fill) {
+    g.beginPath();
+    pts.forEach((p, i) => (i ? g.lineTo(p[0], p[1]) : g.moveTo(p[0], p[1])));
+    g.closePath();
+    g.fillStyle = fill;
+    g.fill();
+  }
+
+  function line(g, x0, y0, x1, y1, color, width) {
+    g.beginPath();
+    g.moveTo(x0, y0);
+    g.lineTo(x1, y1);
+    g.strokeStyle = color;
+    g.lineWidth = width;
+    g.stroke();
+  }
+
+  function soft(g, x, y, r, rgb, a) {
+    const gr = g.createRadialGradient(x, y, 0, x, y, r);
+    gr.addColorStop(0, `rgba(${rgb},${a})`);
+    gr.addColorStop(1, `rgba(${rgb},0)`);
+    g.fillStyle = gr;
+    g.beginPath();
+    g.arc(x, y, r, 0, Math.PI * 2);
+    g.fill();
+  }
+
+  function roundedRectPath(g, x, y, w, h, r) {
+    g.beginPath();
+    if (typeof g.roundRect === 'function') {
+      g.roundRect(x, y, w, h, r);
+    } else {
+      g.moveTo(x + r, y);
+      g.arcTo(x + w, y, x + w, y + h, r);
+      g.arcTo(x + w, y + h, x, y + h, r);
+      g.arcTo(x, y + h, x, y, r);
+      g.arcTo(x, y, x + w, y, r);
+      g.closePath();
+    }
+  }
+
+  /* ---------- Mountains with natural rocky ridges ---------- */
+  function ridge(a, b, depth, rough) {
+    if (depth === 0) return [b];
+    const m = [(a[0] + b[0]) / 2, (a[1] + b[1]) / 2 + (srand() - 0.5) * rough];
+    return [...ridge(a, m, depth - 1, rough * 0.55), ...ridge(m, b, depth - 1, rough * 0.55)];
+  }
+
+  function mountain(g, px, py, half, base, light, dark, snow) {
+    const L = [px - half, base], P = [px, py], R = [px + half, base];
+    const outline = [L, ...ridge(L, P, 6, 55), ...ridge(P, R, 6, 55)];
+    g.save();
+    poly(g, outline, grad(g, 0, py, 0, base, [light, '#a9c6dd']));
+    g.clip();
+
+    // shadow side
+    poly(
+      g,
+      [P, [px + 25, py + 70], [px + 70, py + 140], [px + 40, base], [px + half + 60, base], [px + half, py - 40]],
+      dark
+    );
+
+    // rock gullies
+    for (let i = 0; i < 70; i++) {
+      const t = srand(), side = srand() < 0.5 ? -1 : 1;
+      const x = px + side * srand() * half * t, y = py + t * (base - py);
+      line(
+        g,
+        x,
+        y,
+        x + side * (10 + srand() * 25),
+        y + 25 + srand() * 45,
+        side < 0 ? 'rgba(255,255,255,.13)' : 'rgba(10,35,65,.14)',
+        1 + srand() * 3
+      );
+    }
+
+    if (snow) {
+      const sy = py + (base - py) * 0.3;
+      const edge = [];
+      for (let x = px - half * 0.5, i = 0; x <= px + half * 0.5; x += 9, i++) {
+        edge.push([x, sy + Math.sin(i * 0.9 + px) * 11 + (srand() - 0.5) * 22 + Math.abs(x - px) * 0.12]);
+      }
+      poly(g, [[px - half * 0.5, py - 30], ...edge, [px + half * 0.5, py - 30]], 'rgba(244,250,255,.88)');
+      poly(
+        g,
+        [P, [px + 20, sy - 20], [px + 55, sy + 25], [px + half * 0.5, sy], [px + half * 0.5, py]],
+        'rgba(140,175,210,.35)'
+      );
+    }
+
+    g.fillStyle = grad(g, 0, base - 180, 0, base, ['rgba(220,236,248,0)', 'rgba(220,236,248,.55)']);
+    g.fillRect(px - half, base - 180, half * 2, 180);
+    g.restore();
+  }
+
+  function pine(g, x, y, h, color) {
+    g.fillStyle = '#4a3528';
+    g.fillRect(x - h * 0.04, y - h * 0.18, h * 0.08, h * 0.2);
+    for (let i = 0; i < 4; i++) {
+      const top = y - h + i * h * 0.19, w = h * (0.14 + i * 0.06);
+      poly(g, [[x, top], [x + w, top + h * 0.32], [x - w, top + h * 0.32]], color);
+      poly(g, [[x, top], [x - w, top + h * 0.32], [x - w * 0.15, top + h * 0.28]], 'rgba(190,230,190,.18)');
+    }
+  }
+
+  function buildLand() {
+    seed = 7;
+    const g = lctx;
+    g.setTransform(1, 0, 0, 1, 0, 0);
+    g.clearRect(0, 0, land.width, land.height);
+    g.setTransform(S, 0, 0, S, OX, OY);
+
+    // Far snow-capped peaks
+    mountain(g, 266, 345, 400, 650, '#85abd0', '#5f87b0', true);
+    mountain(g, 688, 390, 370, 650, '#8fb4d6', '#6b92ba', true);
+    mountain(g, 1188, 327, 440, 650, '#83a9ce', '#5a82ac', true);
+    mountain(g, 1688, 372, 400, 650, '#8db1d3', '#668db5', true);
+
+    // Mid-ground ridges
+    mountain(g, 497, 455, 410, 655, '#56809f', '#39607f', false);
+    mountain(g, 1015, 437, 430, 655, '#55819f', '#35607f', false);
+    mountain(g, 1515, 464, 420, 655, '#5b86a4', '#3d6786', false);
+
+    // Rolling green hills
+    g.beginPath();
+    g.moveTo(-200, 700);
+    g.lineTo(-200, 590);
+    g.bezierCurveTo(200, 540, 420, 640, 760, 600);
+    g.bezierCurveTo(1100, 560, 1300, 635, 1650, 578);
+    g.bezierCurveTo(1850, 560, 2000, 600, 2120, 590);
+    g.lineTo(2120, 700);
+    g.closePath();
+    g.fillStyle = grad(g, 0, 560, 0, 670, ['#4a8560', '#1f4d39']);
+    g.fill();
+
+    // Dense distant forest
+    for (let x = -200; x < 2120; x += 11) {
+      const y = 622 + Math.sin(x * 0.008) * 14 + srand() * 24;
+      pine(g, x, y, 17 + srand() * 20, ['#2f6247', '#285740', '#386c4e'][Math.abs(x) % 3] || '#2f6247');
+    }
+
+    // Nearer foreground pines
+    [26, 58, 842, 890, 1070, 1122, 1168, 1475, 1523, 1746, 1803, 1864].forEach(x =>
+      pine(g, x, 645, 42 + srand() * 22, '#1d4634')
+    );
+
+    // River bank & shoreline pebbles
+    g.fillStyle = grad(g, 0, 630, 0, 665, ['#617b8c', '#3b5263']);
+    poly(g, [[1330, 660], [1400, 634], [2120, 630], [2120, 664]], g.fillStyle);
+    for (let i = 0; i < 90; i++) {
+      g.fillStyle = ['#768b99', '#566b7b', '#93a4ae'][i % 3];
+      g.beginPath();
+      g.ellipse(1240 + srand() * 760, 654 + srand() * 10, 4 + srand() * 11, 3 + srand() * 6, 0, 0, Math.PI * 2);
+      g.fill();
+    }
+
+    // Hydrological monitoring station house
+    g.fillStyle = '#eef4f8';
+    g.fillRect(1659, 596, 60, 38);
+    poly(g, [[1651, 598], [1689, 579], [1727, 598]], '#203a63');
+    g.fillStyle = '#149bd7';
+    g.fillRect(1668, 607, 17, 11);
+    g.fillStyle = '#456286';
+    g.fillRect(1694, 608, 15, 26);
+  }
+
+  /* ---------- Moving objects ---------- */
+  const cloudSprite = (() => {
+    const c = document.createElement('canvas');
+    c.width = 300;
+    c.height = 150;
+    const g = c.getContext('2d');
+    for (let i = 0; i < 90; i++) {
+      const x = rand(55, 245), edge = 1 - Math.abs(x - 150) / 110;
+      soft(g, x, 100 - Math.random() * 45 * edge, 18 + 27 * edge, '255,255,255', 0.55);
+    }
+    return c;
+  })();
+
+  const clouds = [[-20, 100, 0.8], [400, 190, 0.45], [1060, 100, 0.6], [1480, 165, 0.85], [800, 230, 0.35]]
+    .map(([x, y, s]) => ({ x, y, s, v: 4 + s * 9 }));
+
+  const birds = [[340, 308], [402, 278], [502, 318], [1244, 276], [1355, 306], [1424, 268]]
+    .map(([x, y]) => ({ x, y, p: rand(0, 6), v: rand(12, 22), s: rand(0.7, 1.15) }));
+
+  const fish = Array.from({ length: 11 }, () => ({
+    x: rand(0, W),
+    y: rand(725, 855),
+    v: rand(14, 38) * (Math.random() < 0.5 ? -1 : 1),
+    s: rand(0.6, 1.2),
+    p: rand(0, 6)
+  }));
+
+  const bubbles = Array.from({ length: 45 }, () => ({
+    x: rand(0, W),
+    y: rand(700, H),
+    r: rand(1.2, 4),
+    v: rand(6, 18),
+    p: rand(0, 6)
+  }));
+
+  const glints = Array.from({ length: 140 }, () => ({
+    x: rand(0, W),
+    y: WL + 5 + Math.pow(Math.random(), 1.6) * 190,
+    w: rand(6, 26),
+    p: rand(0, 6)
+  }));
+
+  const spray = [];
+
+  /* ---------- Dam with falling water ---------- */
+  const gates = [95, 196, 297, 398];
+  function drawDam(g, t, dt, level) {
+    poly(
+      g,
+      [[76, 516], [516, 516], [548, 676], [60, 676]],
+      grad(g, 0, 516, 0, 676, ['#e3ebf3', '#8297ae'])
+    );
+    g.fillStyle = '#2b4266';
+    g.fillRect(69, 511, 454, 8);
+
+    [94, 195, 296, 397, 498].forEach((x, i) => {
+      line(g, x, 512, x, 497, '#2b4266', 2.5);
+      soft(g, x, 497, 9, '255,221,120', 0.65 + 0.3 * Math.sin(t * 2 + i));
+    });
+
+    gates.forEach((x, k) => {
+      g.fillStyle = '#4e6684';
+      g.fillRect(x - 2, 532, 90, 140);
+      g.fillStyle = '#284164';
+      g.fillRect(x, 533, 86, 19);
+
+      g.save();
+      g.beginPath();
+      g.rect(x, 551, 86, 120);
+      g.clip();
+      g.fillStyle = grad(g, 0, 551, 0, 660, ['#1f8fcf', '#72c7ec', '#e9f8ff']);
+      g.fillRect(x, 551, 86, 120);
+
+      // Falling water streaks that accelerate as they drop
+      for (let i = 0; i < 34; i++) {
+        const phase = (t * (0.7 + (i % 5) * 0.08) + i * 0.377 + k * 0.21) % 1;
+        const y = 540 + phase * phase * 130;
+        const sx = x + 2 + ((i * 29) % 82) + Math.sin(t * 3 + i) * 1.2;
+        line(g, sx, y, sx, y + 8 + phase * 30, `rgba(255,255,255,${0.2 + phase * 0.5})`, 1 + (i % 3) * 0.7);
+      }
+      g.restore();
+
+      if (spray.length < 220) {
+        for (let i = 0; i < 2; i++) {
+          spray.push({
+            x: x + rand(4, 82),
+            y: level - rand(0, 8),
+            vx: rand(-20, 20),
+            vy: rand(-55, -10),
+            r: rand(5, 13),
+            life: 1
+          });
+        }
+      }
+    });
+  }
+
+  function drawSpray(g, dt) {
+    for (let i = spray.length - 1; i >= 0; i--) {
+      const p = spray[i];
+      p.life -= dt * 1.1;
+      if (p.life <= 0) {
+        spray.splice(i, 1);
+        continue;
+      }
+      p.x += p.vx * dt;
+      p.y += p.vy * dt;
+      p.vy += 45 * dt;
+      p.r += 9 * dt;
+      soft(g, p.x, p.y, p.r, '255,255,255', p.life * 0.55);
+    }
+  }
+
+  /* ---------- Camera and solar sensor station ---------- */
+  function drawStations(g, t, level) {
+    // Camera pole
+    g.fillStyle = grad(g, 1366, 0, 1374, 0, ['#8fa6bc', '#3f5976']);
+    g.fillRect(1366, 482, 8, 185);
+    g.fillStyle = '#41658c';
+    g.fillRect(1359, 640, 22, 11);
+    line(g, 1369, 487, 1350, 492, '#2b4266', 5);
+
+    // Optical scanning beam
+    const hit = level + Math.sin(t * 1.3) * 7;
+    const beam = g.createLinearGradient(1330, 496, 1060, hit);
+    beam.addColorStop(0, 'rgba(14,165,233,.45)');
+    beam.addColorStop(1, 'rgba(125,211,252,.04)');
+    poly(g, [[1332, 495], [1010, hit - 22], [1100, hit + 4]], beam);
+    line(g, 1332, 496, 1055, hit - 8, 'rgba(2,132,199,.75)', 1.5);
+
+    // Camera housing
+    g.save();
+    g.translate(1345, 492);
+    g.rotate(-0.32);
+    g.fillStyle = '#c4d1de';
+    g.fillRect(-20, -13, 36, 6);
+    g.fillStyle = '#fff';
+    g.fillRect(-17, -8, 33, 16);
+    g.fillStyle = '#12263f';
+    g.fillRect(-23, -6, 7, 12);
+    soft(g, 8, 0, 7, '22,163,74', 0.5 + 0.5 * Math.sin(t * 5));
+    g.fillStyle = '#16A34A';
+    g.beginPath();
+    g.arc(8, 0, 2.5, 0, Math.PI * 2);
+    g.fill();
+    g.restore();
+
+    // Sensor mast, solar panel, telemetry box & signal waves
+    g.fillStyle = '#203a5e';
+    g.fillRect(1566, 488, 11, 182);
+    line(g, 1560, 528, 1545, 682, '#2b4266', 2);
+    poly(g, [[1542, 474], [1598, 466], [1601, 489], [1546, 496]], '#10476b');
+    for (let i = 1; i < 4; i++) {
+      line(g, 1542 + i * 14, 474 - i * 2, 1546 + i * 14, 496 - i * 1.7, '#38bdf8', 1);
+    }
+    line(g, 1544, 485, 1599, 478, '#38bdf8', 1);
+
+    g.fillStyle = '#fff';
+    g.strokeStyle = '#203a5e';
+    g.lineWidth = 2;
+    roundedRectPath(g, 1554, 502, 36, 28, 6);
+    g.fill();
+    g.stroke();
+
+    g.fillStyle = '#0ea5e9';
+    g.beginPath();
+    g.arc(1565, 516, 4, 0, Math.PI * 2);
+    g.fill();
+    g.fillStyle = '#12263f';
+    g.fillRect(1574, 512, 10, 7);
+
+    for (let i = 0; i < 3; i++) {
+      const p = (t * 0.6 + i / 3) % 1;
+      g.beginPath();
+      g.arc(1572, 463, 12 + p * 34, Math.PI * 1.22, Math.PI * 1.78);
+      g.strokeStyle = `rgba(2,132,199,${1 - p})`;
+      g.lineWidth = 2;
+      g.stroke();
+    }
+  }
+
+  /* ---------- River water & rippled mirror reflection ---------- */
+  function wavePath(g, y, amp, len, speed, t) {
+    g.beginPath();
+    g.moveTo(-200, H + 200);
+    for (let x = -200; x <= W + 200; x += 12) {
+      g.lineTo(
+        x,
+        y + Math.sin(x / len + t * speed) * amp + Math.sin(x / (len * 0.43) - t * speed * 1.4) * amp * 0.4
+      );
+    }
+    g.lineTo(W + 200, H + 200);
+    g.closePath();
+  }
+
+  function drawWater(t, dt, level) {
+    const g = ctx;
+    wavePath(g, level, 2.5, 60, 1.6, t);
+    g.fillStyle = grad(g, 0, level, 0, H, ['#63c4ea', '#2b8cbb', '#20668f', '#12466b']);
+    g.fill();
+
+    // Rippled mirror reflection of the above-water scene
+    g.save();
+    wavePath(g, level + 2, 2.5, 60, 1.6, t);
+    g.clip();
+    g.setTransform(1, 0, 0, 1, 0, 0);
+    const top = level * S + OY, depth = 170 * S, step = Math.max(2, Math.round(2 * S));
+    for (let d = 0; d < depth; d += step) {
+      const sy = top - d * 1.15 - step;
+      if (sy < 0) break;
+      const k = d / depth;
+      const dx =
+        (Math.sin(d / (7 * S) - t * 3) + Math.sin(d / (3.3 * S) + t * 2.1) * 0.5) *
+        (1.5 + k * 11) * S;
+      g.globalAlpha = 0.42 * (1 - k);
+      g.drawImage(scene, 0, sy, canvas.width, step, dx, top + d, canvas.width, step);
+    }
+    g.restore();
+
+    // Layered swells
+    wavePath(g, level + 24, 6, 120, 0.9, t);
+    g.fillStyle = 'rgba(56,189,248,.20)';
+    g.fill();
+    wavePath(g, level + 48, 7, 170, -0.7, t);
+    g.fillStyle = 'rgba(14,90,135,.20)';
+    g.fill();
+
+    // Sunlight shafts & sun glitter
+    g.save();
+    g.globalCompositeOperation = 'lighter';
+    for (let i = 0; i < 6; i++) {
+      const x = 700 + i * 115 + Math.sin(t * 0.4 + i) * 35;
+      poly(
+        g,
+        [[x, level + 8], [x + 28, level + 8], [x - 55, H], [x - 130, H]],
+        grad(g, 0, level, 0, H, ['rgba(130,220,255,.07)', 'rgba(130,220,255,0)'])
+      );
+    }
+    glints.forEach(q => {
+      const a = Math.max(0, Math.sin(t * 2.2 + q.p * 3));
+      const near = Math.max(0, 1 - Math.abs(q.x - 980) / 520);
+      const x = (q.x + t * 7) % W;
+      line(g, x, q.y, x + q.w * a, q.y, `rgba(255,245,215,${a * (0.12 + near * 0.55)})`, 1.6);
+    });
+    g.restore();
+
+    // Swimming fish
+    fish.forEach(f => {
+      f.x += f.v * dt;
+      if (f.x > W + 60) f.x = -60;
+      if (f.x < -60) f.x = W + 60;
+      const tail = Math.sin(t * 7 + f.p) * 4;
+      g.save();
+      g.translate(f.x, f.y + Math.sin(t + f.p) * 6);
+      g.scale(Math.sign(f.v) * f.s, f.s);
+      g.fillStyle = 'rgba(9,50,82,.75)';
+      g.beginPath();
+      g.ellipse(0, 0, 14, 5, 0, 0, Math.PI * 2);
+      g.fill();
+      poly(g, [[-11, 0], [-23, -7 + tail], [-23, 7 + tail]], g.fillStyle);
+      poly(g, [[-3, -4], [3, -10], [6, -4]], g.fillStyle);
+      g.fillStyle = '#bfe6f7';
+      g.beginPath();
+      g.arc(9, -1, 1.3, 0, Math.PI * 2);
+      g.fill();
+      g.restore();
+    });
+
+    // Rising bubbles
+    bubbles.forEach(b => {
+      b.y -= b.v * dt;
+      if (b.y < level + 25) {
+        b.y = H + 10;
+        b.x = rand(0, W);
+      }
+      g.beginPath();
+      g.arc(b.x + Math.sin(t * 2 + b.p) * 4, b.y, b.r, 0, Math.PI * 2);
+      g.strokeStyle = 'rgba(210,242,255,.28)';
+      g.lineWidth = 1;
+      g.stroke();
+    });
+
+    // Surface foam line
+    wavePath(g, level, 2.5, 60, 1.6, t);
+    g.strokeStyle = 'rgba(235,250,255,.7)';
+    g.lineWidth = 1.5;
+    g.stroke();
+  }
+
+  function drawBuoy(t, level) {
+    const x = 880, y = level + Math.sin(t * 1.8) * 3;
+    ctx.save();
+    ctx.translate(x, y);
+    ctx.rotate(Math.sin(t * 1.3) * 0.14);
+    line(ctx, 0, -12, -4, -30, '#30485f', 2);
+    ctx.fillStyle = '#f59e0b';
+    ctx.beginPath();
+    ctx.arc(0, 0, 12, Math.PI, 0);
+    ctx.fill();
+    ctx.fillStyle = '#b45309';
+    ctx.fillRect(-13, -1, 26, 4);
+    ctx.restore();
+  }
+
+  function drawGauge(level) {
+    const g = ctx;
+    g.fillStyle = 'rgba(255,255,255,.95)';
+    g.fillRect(1305, 561, 18, 133);
+    ['#DC2626', '#F97316', '#FACC15', '#16A34A', '#0EA5E9'].forEach((c, i) => {
+      g.fillStyle = c;
+      g.fillRect(1318, 563 + i * 26, 4, 26);
+    });
+    for (let y = 569, i = 0; y < 690; y += 8, i++) {
+      line(g, 1306, y, i % 3 ? 1311 : 1316, y, '#17365c', 1.5);
+    }
+    g.strokeStyle = '#17365c';
+    g.lineWidth = 1.5;
+    g.strokeRect(1305, 561, 18, 133);
+    g.fillStyle = 'rgba(56,170,225,.45)';
+    g.fillRect(1305, level, 18, 694 - level);
+
+    g.setLineDash([8, 7]);
+    line(g, 0, level - 1, W, level - 1, 'rgba(22,163,74,.65)', 1.5);
+    g.setLineDash([]);
+  }
+
+  function drawBadge(t, metres) {
+    const g = ctx;
+    const status = metres < 1.9 ? 'SAFE' : 'WATCH';
+    g.fillStyle = 'rgba(13,30,50,.92)';
+    roundedRectPath(g, 881, 616, 232, 28, 8);
+    g.fill();
+    g.fillStyle = status === 'SAFE' ? '#16A34A' : '#FACC15';
+    g.globalAlpha = 0.65 + 0.35 * Math.sin(t * 4);
+    g.beginPath();
+    g.arc(895, 630, 4, 0, Math.PI * 2);
+    g.fill();
+    g.globalAlpha = 1;
+    g.fillStyle = '#ffffff';
+    g.font = '600 12px "IBM Plex Mono", "Courier New", monospace';
+    g.textBaseline = 'middle';
+    g.fillText(`CAMERA LOCK  ${metres.toFixed(2)}m  ${status}`, 906, 631);
+  }
+
+  /* ---------- Main 60fps render loop ---------- */
+  let last = 0;
+  function frame(ms) {
+    const t = ms / 1000;
+    const dt = last ? Math.min(0.05, t - last) : 0.016;
+    last = t;
+
+    const metres = 1.72 + Math.sin(t * 0.35) * 0.07 + Math.sin(t * 1.1) * 0.01;
+    const level = WL - (metres - 1.72) * 70;
+
+    const g = sctx;
+    g.setTransform(1, 0, 0, 1, 0, 0);
+    g.fillStyle = grad(g, 0, 0, 0, WL * S + OY, ['#cbe5fb', '#e6f3fd', '#fbf8ef']);
+    g.fillRect(0, 0, scene.width, scene.height);
+    g.setTransform(S, 0, 0, S, OX, OY);
+
+    soft(g, 990, 500, 430, '255,226,160', 0.55 + Math.sin(t * 0.5) * 0.05);
+    soft(g, 990, 500, 90, '255,250,225', 0.9);
+
+    clouds.forEach(c => {
+      c.x += c.v * dt;
+      if (c.x > W + 150) c.x = -320 * c.s - 150;
+      g.drawImage(cloudSprite, c.x, c.y - 75 * c.s, 300 * c.s, 150 * c.s);
+    });
+
+    birds.forEach(b => {
+      b.x += b.v * dt;
+      if (b.x > W + 40) b.x = -40;
+      const y = b.y + Math.sin(t * 0.8 + b.p) * 7;
+      const f = Math.sin(t * 5 + b.p) * 6;
+      g.beginPath();
+      g.moveTo(b.x - 13 * b.s, y - f * b.s);
+      g.quadraticCurveTo(b.x - 6 * b.s, y - 5 * b.s, b.x, y);
+      g.quadraticCurveTo(b.x + 6 * b.s, y - 5 * b.s, b.x + 13 * b.s, y - f * b.s);
+      g.strokeStyle = '#385170';
+      g.lineWidth = 1.8;
+      g.stroke();
+    });
+
+    g.setTransform(1, 0, 0, 1, 0, 0);
+    g.drawImage(land, 0, 0);
+    g.setTransform(S, 0, 0, S, OX, OY);
+    drawDam(g, t, dt, level);
+    drawStations(g, t, level);
+
+    ctx.setTransform(1, 0, 0, 1, 0, 0);
+    ctx.drawImage(scene, 0, 0);
+    ctx.setTransform(S, 0, 0, S, OX, OY);
+    drawWater(t, dt, level);
+    ctx.setTransform(S, 0, 0, S, OX, OY);
+    drawSpray(ctx, dt);
+    drawBuoy(t, level);
+    drawGauge(level);
+    drawBadge(t, metres);
+
+    requestAnimationFrame(frame);
+  }
 
   function resize() {
-    W = window.innerWidth;
-    H = window.innerHeight;
-    dpr = Math.min(window.devicePixelRatio || 1, 2);
-    canvas.width = Math.floor(W * dpr);
-    canvas.height = Math.floor(H * dpr);
-    ctx.setTransform(dpr, 0, 0, dpr, 0, 0);
+    const dpr = Math.min(window.devicePixelRatio || 1, 1.5);
+    canvas.width = scene.width = land.width = Math.round(window.innerWidth * dpr);
+    canvas.height = scene.height = land.height = Math.round(window.innerHeight * dpr);
+    S = Math.max(canvas.width / W, canvas.height / H); // fill the whole screen
+    OX = (canvas.width - W * S) / 2;
+    OY = canvas.height - H * S;
+    buildLand();
   }
-  resize();
+
   window.addEventListener('resize', resize);
-
-  // Drifting clouds
-  const clouds = [
-    { x: 0.08, y: 0.19, s: 1.10, v: 0.000013 },
-    { x: 0.34, y: 0.25, s: 0.72, v: 0.000009 },
-    { x: 0.68, y: 0.17, s: 0.92, v: 0.000011 },
-    { x: 0.89, y: 0.26, s: 1.18, v: 0.000014 }
-  ];
-
-  // Flock of gliding valley birds
-  const birds = [
-    { x: 0.14, y: 0.34, s: 1.05, phase: 0.0, vx: 0.000056 },
-    { x: 0.18, y: 0.31, s: 0.80, phase: 1.2, vx: 0.000052 },
-    { x: 0.22, y: 0.35, s: 0.72, phase: 2.4, vx: 0.000058 },
-    { x: 0.63, y: 0.30, s: 0.92, phase: 3.3, vx: 0.000046 },
-    { x: 0.68, y: 0.33, s: 0.70, phase: 4.5, vx: 0.000050 },
-    { x: 0.72, y: 0.29, s: 0.62, phase: 5.2, vx: 0.000048 }
-  ];
-
-  // Underwater swimming fish
-  const fishes = [
-    { x: 0.15, depth: 0.30, len: 24, dir: 1, speed: 0.000062, phase: 0.0, hue: '#083a5e', belly: '#7dd3fc' },
-    { x: 0.21, depth: 0.40, len: 17, dir: 1, speed: 0.000068, phase: 1.6, hue: '#0b4a6f', belly: '#bae6fd' },
-    { x: 0.56, depth: 0.54, len: 27, dir: -1, speed: 0.000052, phase: 0.8, hue: '#062f4f', belly: '#7dd3fc' },
-    { x: 0.63, depth: 0.62, len: 19, dir: -1, speed: 0.000058, phase: 2.5, hue: '#0a4166', belly: '#bae6fd' },
-    { x: 0.38, depth: 0.70, len: 22, dir: 1, speed: 0.000048, phase: 3.9, hue: '#073558', belly: '#7dd3fc' },
-    { x: 0.84, depth: 0.44, len: 16, dir: -1, speed: 0.000065, phase: 3.0, hue: '#0b4a6f', belly: '#bae6fd' }
-  ];
-
-  // Rising underwater bubbles
-  const bubbles = Array.from({ length: 18 }, (_, i) => ({
-    x: 0.08 + ((i * 0.053) % 0.84),
-    offset: (i * 0.19) % 1,
-    r: 1.3 + (i % 3) * 0.9,
-    speed: 0.00018 + (i % 4) * 0.00005
-  }));
-
-  // Spillway mist particles
-  const mistParticles = Array.from({ length: 26 }, (_, i) => ({
-    gateIdx: i % 4,
-    phase: (i * 0.19) % 1,
-    spread: ((i % 7) - 3) * 5.5,
-    r: 5 + (i % 5) * 3.2
-  }));
-
-  // Sunlight surface glints
-  const sparkles = Array.from({ length: 26 }, (_, i) => ({
-    rx: (i * 0.041 + 0.02) % 1,
-    ry: 0.04 + ((i * 0.13) % 0.52),
-    phase: i * 0.85
-  }));
-
-  // Deterministic pine & leafy tree placements across left bank, mid hills, and right station bank
-  const pineTrees = [
-    // Left bank beside dam
-    { rx: 0.015, ryOff: -10, s: 1.05, shade: 0 },
-    { rx: 0.032, ryOff: -18, s: 0.85, shade: 1 },
-    // Mid-valley forested slope between dam and station
-    { rx: 0.44, ryOff: -24, s: 0.68, shade: 1 },
-    { rx: 0.465, ryOff: -28, s: 0.82, shade: 0 },
-    { rx: 0.49, ryOff: -22, s: 0.62, shade: 2 },
-    { rx: 0.525, ryOff: -18, s: 0.58, shade: 1 },
-    { rx: 0.56, ryOff: -25, s: 0.76, shade: 0 },
-    { rx: 0.585, ryOff: -30, s: 0.88, shade: 2 },
-    { rx: 0.61, ryOff: -24, s: 0.70, shade: 1 },
-    // Right embankment behind station & cabin
-    { rx: 0.77, ryOff: -22, s: 0.92, shade: 0 },
-    { rx: 0.795, ryOff: -26, s: 1.08, shade: 2 },
-    { rx: 0.91, ryOff: -24, s: 1.02, shade: 0 },
-    { rx: 0.94, ryOff: -28, s: 1.18, shade: 1 },
-    { rx: 0.972, ryOff: -20, s: 0.95, shade: 2 }
-  ];
-
-  function drawSkyAndAtmosphere(waterY) {
-    // Rich color-graded daytime hydrological sky (bright top-center so logo pops)
-    const skyGrad = ctx.createLinearGradient(0, 0, 0, waterY);
-    skyGrad.addColorStop(0.0, '#cfe8fb');
-    skyGrad.addColorStop(0.32, '#e6f3fd');
-    skyGrad.addColorStop(0.72, '#f4f9fc');
-    skyGrad.addColorStop(1.0, '#fdecd2');
-    ctx.fillStyle = skyGrad;
-    ctx.fillRect(0, 0, W, waterY + 4);
-
-    // Warm horizon sun glow
-    const sunX = W * 0.52;
-    const sunY = waterY - H * 0.20;
-    const sunGrad = ctx.createRadialGradient(sunX, sunY, 8, sunX, sunY, Math.min(W * 0.44, 460));
-    sunGrad.addColorStop(0, 'rgba(255, 250, 235, 0.92)');
-    sunGrad.addColorStop(0.28, 'rgba(254, 235, 200, 0.40)');
-    sunGrad.addColorStop(0.65, 'rgba(186, 230, 253, 0.14)');
-    sunGrad.addColorStop(1, 'rgba(186, 230, 253, 0)');
-    ctx.fillStyle = sunGrad;
-    ctx.fillRect(0, 0, W, waterY + 10);
-
-    // Subtle atmospheric sunbeams
-    ctx.save();
-    ctx.globalCompositeOperation = 'screen';
-    const rayAngles = [-0.45, -0.18, 0.12, 0.38];
-    rayAngles.forEach((ang) => {
-      ctx.save();
-      ctx.translate(sunX, sunY);
-      ctx.rotate(ang);
-      const rg = ctx.createLinearGradient(0, 0, 0, H * 0.5);
-      rg.addColorStop(0, 'rgba(255, 248, 225, 0.14)');
-      rg.addColorStop(1, 'rgba(255, 248, 225, 0)');
-      ctx.fillStyle = rg;
-      ctx.beginPath();
-      ctx.moveTo(-14, 0);
-      ctx.lineTo(14, 0);
-      ctx.lineTo(64, H * 0.5);
-      ctx.lineTo(-64, H * 0.5);
-      ctx.closePath();
-      ctx.fill();
-      ctx.restore();
-    });
-    ctx.restore();
-  }
-
-  function drawCloud(cx, cy, scale) {
-    ctx.save();
-    ctx.translate(cx, cy);
-    ctx.scale(scale, scale);
-
-    // Cool sky-blue underside shadow
-    ctx.fillStyle = 'rgba(155, 194, 228, 0.52)';
-    ctx.beginPath();
-    ctx.arc(0, 5, 26, 0, Math.PI * 2);
-    ctx.arc(24, 1, 22, 0, Math.PI * 2);
-    ctx.arc(46, 7, 17, 0, Math.PI * 2);
-    ctx.arc(-22, 8, 17, 0, Math.PI * 2);
-    ctx.fill();
-
-    // Warm sunlit bright white top puffs
-    ctx.fillStyle = 'rgba(255, 255, 255, 0.94)';
-    ctx.beginPath();
-    ctx.arc(0, 0, 26, 0, Math.PI * 2);
-    ctx.arc(24, -6, 22, 0, Math.PI * 2);
-    ctx.arc(46, 2, 18, 0, Math.PI * 2);
-    ctx.arc(-22, 4, 18, 0, Math.PI * 2);
-    ctx.fill();
-    ctx.restore();
-  }
-
-  function drawBird(bx, by, scale, t, phase) {
-    const flap = Math.sin(t * 0.008 + phase) * 5.5 * scale;
-    const glideY = Math.cos(t * 0.004 + phase) * 2.5 * scale;
-    ctx.save();
-    ctx.translate(bx, by + glideY);
-    ctx.strokeStyle = 'rgba(15, 39, 77, 0.62)';
-    ctx.lineWidth = 1.65 * scale;
-    ctx.lineCap = 'round';
-    ctx.beginPath();
-    ctx.moveTo(-11 * scale, flap);
-    ctx.quadraticCurveTo(-5 * scale, -4.5 * scale, 0, 0);
-    ctx.quadraticCurveTo(5 * scale, -4.5 * scale, 11 * scale, flap);
-    ctx.stroke();
-    ctx.restore();
-  }
-
-  function drawFacetedPeak(xPeak, yPeak, baseLeft, baseRight, baseY, lightColor, shadowColor, snowCap) {
-    // Full sunlit body
-    ctx.fillStyle = lightColor;
-    ctx.beginPath();
-    ctx.moveTo(baseLeft, baseY);
-    ctx.lineTo(xPeak, yPeak);
-    ctx.lineTo(baseRight, baseY);
-    ctx.closePath();
-    ctx.fill();
-
-    // Shaded right facet for 3D realism
-    ctx.fillStyle = shadowColor;
-    ctx.beginPath();
-    ctx.moveTo(xPeak, yPeak);
-    ctx.lineTo(xPeak + (baseRight - xPeak) * 0.16, yPeak + (baseY - yPeak) * 0.42);
-    ctx.lineTo(xPeak + (baseRight - xPeak) * 0.04, baseY);
-    ctx.lineTo(baseRight, baseY);
-    ctx.closePath();
-    ctx.fill();
-
-    // Subtle sunlit mist/snow ridge highlight
-    if (snowCap) {
-      const capH = (baseY - yPeak) * 0.24;
-      const capL = xPeak - (xPeak - baseLeft) * 0.24;
-      const capR = xPeak + (baseRight - xPeak) * 0.24;
-      ctx.fillStyle = 'rgba(248, 252, 255, 0.65)';
-      ctx.beginPath();
-      ctx.moveTo(xPeak, yPeak);
-      ctx.lineTo(capL, yPeak + capH);
-      ctx.lineTo(xPeak - 6, yPeak + capH * 0.82);
-      ctx.lineTo(xPeak + 4, yPeak + capH * 1.05);
-      ctx.lineTo(capR, yPeak + capH * 0.9);
-      ctx.closePath();
-      ctx.fill();
-    }
-  }
-
-  function drawPineTree(x, baseY, s, shadeIdx, t) {
-    const sway = Math.sin(t * 0.0018 + x * 0.02) * 1.6 * s;
-    const palettes = [
-      ['#1b4332', '#2d6a4f', '#40916c'],
-      ['#1e4d3b', '#337357', '#52a37a'],
-      ['#16382b', '#265c44', '#3b8262']
-    ];
-    const [dark, mid, light] = palettes[shadeIdx % palettes.length];
-
-    ctx.save();
-    ctx.translate(x, baseY);
-
-    // Trunk
-    ctx.fillStyle = '#4a3525';
-    ctx.fillRect(-2 * s, -9 * s, 4 * s, 10 * s);
-
-    // 3 layered pine foliage tiers
-    const tiers = [
-      { y: -8 * s, w: 14 * s, h: 16 * s, c: dark },
-      { y: -17 * s, w: 11.5 * s, h: 15 * s, c: mid },
-      { y: -25 * s, w: 8.5 * s, h: 13 * s, c: light }
-    ];
-
-    tiers.forEach((tr, idx) => {
-      const tierSway = sway * (idx + 1) * 0.45;
-      ctx.fillStyle = tr.c;
-      ctx.beginPath();
-      ctx.moveTo(tierSway, tr.y - tr.h);
-      ctx.lineTo(-tr.w, tr.y);
-      ctx.lineTo(tr.w, tr.y);
-      ctx.closePath();
-      ctx.fill();
-    });
-
-    ctx.restore();
-  }
-
-  function drawMountainsForestAndBanks(waterY, t) {
-    // 1. Far Alpine Mountain Peaks (Atmospheric Blue-Slate)
-    drawFacetedPeak(W * 0.14, waterY - H * 0.34, -W * 0.04, W * 0.34, waterY, '#8cb4d8', '#6c95be', true);
-    drawFacetedPeak(W * 0.36, waterY - H * 0.29, W * 0.18, W * 0.56, waterY, '#99bee0', '#79a1c8', true);
-    drawFacetedPeak(W * 0.62, waterY - H * 0.36, W * 0.40, W * 0.84, waterY, '#89b1d6', '#678fb8', true);
-    drawFacetedPeak(W * 0.88, waterY - H * 0.31, W * 0.68, W * 1.08, waterY, '#94badc', '#729bc2', true);
-
-    // Soft valley mist separating far & mid mountains
-    const mistGrad = ctx.createLinearGradient(0, waterY - H * 0.22, 0, waterY);
-    mistGrad.addColorStop(0, 'rgba(240, 248, 255, 0)');
-    mistGrad.addColorStop(1, 'rgba(240, 248, 255, 0.55)');
-    ctx.fillStyle = mistGrad;
-    ctx.fillRect(0, waterY - H * 0.22, W, H * 0.22);
-
-    // 2. Mid Mountain Range (Richer Deep Teal-Slate)
-    drawFacetedPeak(W * 0.26, waterY - H * 0.22, W * 0.06, W * 0.48, waterY, '#5b8aa8', '#3f6c8a', false);
-    drawFacetedPeak(W * 0.53, waterY - H * 0.24, W * 0.34, W * 0.74, waterY, '#53829f', '#386482', false);
-    drawFacetedPeak(W * 0.79, waterY - H * 0.21, W * 0.60, W * 1.02, waterY, '#5e8ca9', '#416f8c', false);
-
-    // 3. Lush Green Fore-Valley Foothills (filling empty middle & sides)
-    const hillGrad = ctx.createLinearGradient(0, waterY - H * 0.13, 0, waterY);
-    hillGrad.addColorStop(0, '#4a9368');
-    hillGrad.addColorStop(0.55, '#337552');
-    hillGrad.addColorStop(1, '#23573d');
-    ctx.fillStyle = hillGrad;
-    ctx.beginPath();
-    ctx.moveTo(0, waterY);
-    ctx.lineTo(0, waterY - H * 0.08);
-    ctx.quadraticCurveTo(W * 0.18, waterY - H * 0.12, W * 0.38, waterY - H * 0.045);
-    ctx.quadraticCurveTo(W * 0.54, waterY - H * 0.095, W * 0.68, waterY - H * 0.055);
-    ctx.quadraticCurveTo(W * 0.86, waterY - H * 0.115, W, waterY - H * 0.07);
-    ctx.lineTo(W, waterY);
-    ctx.closePath();
-    ctx.fill();
-
-    // 4. Swaying Pine Trees across valley & embankments
-    pineTrees.forEach((tr) => {
-      drawPineTree(tr.rx * W, waterY + tr.ryOff, tr.s, tr.shade, t);
-    });
-
-    // 5. Right Embankment Concrete & Grass Monitoring Pier
-    const bankX = W * 0.65;
-    const bankGrad = ctx.createLinearGradient(bankX, waterY - 24, W, waterY + 18);
-    bankGrad.addColorStop(0, '#4f7d58');
-    bankGrad.addColorStop(0.35, '#647f99');
-    bankGrad.addColorStop(1, '#435e7a');
-    ctx.fillStyle = bankGrad;
-    ctx.beginPath();
-    ctx.moveTo(bankX, waterY + 12);
-    ctx.quadraticCurveTo(bankX + 26, waterY - 14, bankX + 60, waterY - 18);
-    ctx.lineTo(W, waterY - 22);
-    ctx.lineTo(W, waterY + 18);
-    ctx.closePath();
-    ctx.fill();
-
-    // Natural shoreline boulders on right pier edge
-    const rocks = [
-      { x: bankX + 12, y: waterY - 2, rx: 10, ry: 6, c: '#5c7288' },
-      { x: bankX + 25, y: waterY + 1, rx: 8, ry: 5, c: '#748ba2' },
-      { x: bankX + 38, y: waterY - 3, rx: 11, ry: 6, c: '#4d6379' }
-    ];
-    rocks.forEach((rk) => {
-      ctx.fillStyle = rk.c;
-      ctx.beginPath();
-      ctx.ellipse(rk.x, rk.y, rk.rx, rk.ry, 0, 0, Math.PI * 2);
-      ctx.fill();
-    });
-  }
-
-  function drawRealisticDam(waterY, t) {
-    const damW = Math.min(W * 0.36, 395);
-    const damX = W * 0.04;
-    const damTop = waterY - Math.min(H * 0.155, 122);
-    const damH = waterY - damTop + 14;
-
-    // Shaded concrete dam wall with subtle bevel
-    const wallGrad = ctx.createLinearGradient(damX, damTop, damX, waterY);
-    wallGrad.addColorStop(0, '#e2ebf4');
-    wallGrad.addColorStop(0.5, '#b8cbe0');
-    wallGrad.addColorStop(1, '#829eb9');
-    ctx.fillStyle = wallGrad;
-    ctx.beginPath();
-    ctx.moveTo(damX, damTop);
-    ctx.lineTo(damX + damW, damTop);
-    ctx.lineTo(damX + damW + 26, waterY + 14);
-    ctx.lineTo(damX - 12, waterY + 14);
-    ctx.closePath();
-    ctx.fill();
-
-    // Concrete horizontal seam lines
-    ctx.strokeStyle = 'rgba(15, 39, 77, 0.12)';
-    ctx.lineWidth = 1;
-    ctx.beginPath();
-    ctx.moveTo(damX - 4, damTop + damH * 0.35);
-    ctx.lineTo(damX + damW + 8, damTop + damH * 0.35);
-    ctx.stroke();
-
-    // Top bridge deck & parapet
-    ctx.fillStyle = '#334e70';
-    ctx.fillRect(damX - 4, damTop - 6, damW + 8, 6);
-    ctx.fillStyle = '#9db7d1';
-    ctx.fillRect(damX - 2, damTop - 10, damW + 4, 2);
-
-    // Bridge lamp posts along dam crest
-    for (let p = 0; p < 5; p++) {
-      const lx = damX + 18 + p * ((damW - 36) / 4);
-      ctx.strokeStyle = '#334e70';
-      ctx.lineWidth = 1.4;
-      ctx.beginPath();
-      ctx.moveTo(lx, damTop - 6);
-      ctx.lineTo(lx, damTop - 18);
-      ctx.stroke();
-      ctx.fillStyle = '#fef08a';
-      ctx.beginPath();
-      ctx.arc(lx, damTop - 19, 2.2, 0, Math.PI * 2);
-      ctx.fill();
-    }
-
-    // 4 Spillway arches, shaded piers & cascading water
-    const gates = 4;
-    const gateSpan = (damW - 36) / gates;
-    for (let i = 0; i < gates; i++) {
-      const gx = damX + 18 + i * gateSpan;
-      const gw = gateSpan - 12;
-      const gy = damTop + 12;
-      const gh = damH - 18;
-
-      // Deep shaded bay
-      ctx.fillStyle = 'rgba(12, 34, 66, 0.42)';
-      ctx.fillRect(gx, gy, gw, gh);
-
-      // Steel sluice gate
-      ctx.fillStyle = '#264163';
-      ctx.fillRect(gx + 1, gy + 1, gw - 2, 16);
-
-      // Vivid sunlit cascading water sheet
-      const flowGrad = ctx.createLinearGradient(gx, gy + 16, gx, waterY + 8);
-      flowGrad.addColorStop(0, 'rgba(14, 165, 233, 0.72)');
-      flowGrad.addColorStop(0.55, 'rgba(125, 211, 252, 0.85)');
-      flowGrad.addColorStop(1, 'rgba(255, 255, 255, 0.96)');
-      ctx.fillStyle = flowGrad;
-      ctx.fillRect(gx + 3, gy + 17, gw - 6, gh - 15);
-
-      // Falling foam streaks
-      ctx.strokeStyle = 'rgba(255, 255, 255, 0.82)';
-      ctx.lineWidth = 1.3;
-      for (let s = 0; s < 3; s++) {
-        const sx = gx + 7 + s * ((gw - 14) / 2);
-        const drop = ((t * 0.085 + i * 19 + s * 27) % (gh - 24));
-        ctx.beginPath();
-        ctx.moveTo(sx, gy + 18 + drop * 0.4);
-        ctx.lineTo(sx, Math.min(waterY + 4, gy + 32 + drop));
-        ctx.stroke();
-      }
-    }
-
-    // Rising white mist & splash foam at base of spillway
-    mistParticles.forEach((m) => {
-      const cycle = ((t * 0.00095) + m.phase) % 1;
-      const gx = damX + 18 + m.gateIdx * gateSpan + (gateSpan - 12) / 2;
-      const mx = gx + m.spread + Math.sin(t * 0.003 + m.phase * 6) * 4;
-      const my = waterY + 2 - cycle * 22;
-      const alpha = (1 - cycle) * 0.65;
-      ctx.fillStyle = `rgba(255, 255, 255, ${alpha})`;
-      ctx.beginPath();
-      ctx.arc(mx, my, m.r * (0.7 + cycle * 0.8), 0, Math.PI * 2);
-      ctx.fill();
-    });
-  }
-
-  function drawMonitoringStation(waterY, t) {
-    // --- A. HYDROLOGICAL CONTROL CABIN / GAUGE HOUSE (on right embankment) ---
-    const cabinX = W * 0.865;
-    const cabinW = 54;
-    const cabinH = 34;
-    const cabinY = waterY - 20 - cabinH;
-
-    // Cabin walls
-    ctx.fillStyle = '#edf4fa';
-    ctx.strokeStyle = '#334e70';
-    ctx.lineWidth = 1.2;
-    ctx.fillRect(cabinX, cabinY, cabinW, cabinH);
-    ctx.strokeRect(cabinX, cabinY, cabinW, cabinH);
-
-    // Sloped slate-blue roof
-    ctx.fillStyle = '#1e3a5f';
-    ctx.beginPath();
-    ctx.moveTo(cabinX - 6, cabinY + 2);
-    ctx.lineTo(cabinX + cabinW / 2, cabinY - 14);
-    ctx.lineTo(cabinX + cabinW + 6, cabinY + 2);
-    ctx.closePath();
-    ctx.fill();
-
-    // Glowing telemetry monitor window
-    ctx.fillStyle = '#0ea5e9';
-    ctx.fillRect(cabinX + 8, cabinY + 10, 16, 11);
-    ctx.fillStyle = 'rgba(255, 255, 255, 0.55)';
-    ctx.fillRect(cabinX + 10, cabinY + 12, 12, 2);
-
-    // Cabin door
-    ctx.fillStyle = '#476589';
-    ctx.fillRect(cabinX + 32, cabinY + 12, 13, 22);
-
-    // Flood Warning Roof Beacon Lamp (gentle green/safe pulse)
-    const beaconGlow = 0.5 + 0.5 * Math.sin(t * 0.005);
-    ctx.fillStyle = `rgba(22, 163, 74, ${beaconGlow})`;
-    ctx.beginPath();
-    ctx.arc(cabinX + cabinW / 2, cabinY - 17, 3.2, 0, Math.PI * 2);
-    ctx.fill();
-
-    // --- B. POLE-MOUNTED HYDROLOGICAL MONITORING CAMERA ---
-    const camPoleX = W * 0.715;
-    const camPoleH = Math.min(H * 0.22, 160);
-    const camY = waterY - camPoleH;
-
-    const poleGrad = ctx.createLinearGradient(camPoleX - 4, camY, camPoleX + 4, camY);
-    poleGrad.addColorStop(0, '#334e70');
-    poleGrad.addColorStop(0.5, '#9ab3ce');
-    poleGrad.addColorStop(1, '#1e3a5f');
-    ctx.fillStyle = poleGrad;
-    ctx.fillRect(camPoleX - 3.5, camY + 6, 7, camPoleH + 4);
-
-    // Concrete pole footing
-    ctx.fillStyle = '#476589';
-    ctx.fillRect(camPoleX - 10, waterY - 14, 20, 10);
-
-    // Subtle pan oscillation scanning the water surface & staff gauge
-    const panAngle = -0.36 + Math.sin(t * 0.0014) * 0.06;
-    const targetX = W * 0.51 + Math.sin(t * 0.0014) * 38;
-
-    // Optical Vision Scan Cone from camera lens to river surface
-    const lensX = camPoleX - 24;
-    const lensY = camY + 12;
-    const coneGrad = ctx.createLinearGradient(lensX, lensY, targetX, waterY);
-    coneGrad.addColorStop(0, 'rgba(14, 165, 233, 0.30)');
-    coneGrad.addColorStop(0.65, 'rgba(56, 189, 248, 0.12)');
-    coneGrad.addColorStop(1, 'rgba(56, 189, 248, 0.02)');
-    ctx.fillStyle = coneGrad;
-    ctx.beginPath();
-    ctx.moveTo(lensX, lensY);
-    ctx.lineTo(targetX - 78, waterY);
-    ctx.lineTo(targetX + 78, waterY);
-    ctx.closePath();
-    ctx.fill();
-
-    // Active laser measurement ray
-    const sweepRatio = 0.5 + 0.45 * Math.sin(t * 0.0032);
-    const rayX = (targetX - 70) + sweepRatio * 140;
-    ctx.strokeStyle = 'rgba(2, 132, 199, 0.55)';
-    ctx.lineWidth = 1.3;
-    ctx.beginPath();
-    ctx.moveTo(lensX, lensY);
-    ctx.lineTo(rayX, waterY);
-    ctx.stroke();
-
-    // Camera bracket & weatherproof housing
-    ctx.save();
-    ctx.translate(camPoleX - 4, camY + 10);
-    ctx.rotate(panAngle);
-    ctx.fillStyle = '#334e70';
-    ctx.fillRect(-10, -2, 14, 5);
-    ctx.fillStyle = '#f8fafc';
-    ctx.strokeStyle = '#1e3a6d';
-    ctx.lineWidth = 1.4;
-    ctx.beginPath();
-    ctx.roundRect(-30, -9, 26, 15, 4);
-    ctx.fill();
-    ctx.stroke();
-    ctx.fillStyle = '#cbd9ea';
-    ctx.beginPath();
-    ctx.roundRect(-34, -12, 28, 4, 2);
-    ctx.fill();
-    ctx.fillStyle = '#0f274d';
-    ctx.fillRect(-33, -6, 4, 9);
-    ctx.fillStyle = (Math.floor(t / 450) % 2 === 0) ? '#16a34a' : '#38bdf8';
-    ctx.beginPath();
-    ctx.arc(-11, -2, 2.2, 0, Math.PI * 2);
-    ctx.fill();
-    ctx.restore();
-
-    // --- C. GRADUATED METRIC STAFF GAUGE ---
-    const gaugeX = camPoleX - 58;
-    const gaugeH = Math.min(H * 0.16, 118);
-    const gaugeTop = waterY - gaugeH + 34;
-
-    ctx.fillStyle = '#ffffff';
-    ctx.strokeStyle = '#1e3a6d';
-    ctx.lineWidth = 1.4;
-    ctx.fillRect(gaugeX, gaugeTop, 16, gaugeH);
-    ctx.strokeRect(gaugeX, gaugeTop, 16, gaugeH);
-
-    ctx.fillStyle = '#dc2626';
-    ctx.fillRect(gaugeX + 12, gaugeTop + 2, 3, gaugeH * 0.22);
-    ctx.fillStyle = '#f97316';
-    ctx.fillRect(gaugeX + 12, gaugeTop + 2 + gaugeH * 0.22, 3, gaugeH * 0.22);
-    ctx.fillStyle = '#facc15';
-    ctx.fillRect(gaugeX + 12, gaugeTop + 2 + gaugeH * 0.44, 3, gaugeH * 0.18);
-    ctx.fillStyle = '#16a34a';
-    ctx.fillRect(gaugeX + 12, gaugeTop + 2 + gaugeH * 0.62, 3, gaugeH * 0.34);
-
-    ctx.fillStyle = '#0f274d';
-    for (let i = 0; i < 10; i++) {
-      const ty = gaugeTop + 7 + i * ((gaugeH - 14) / 10);
-      ctx.fillRect(gaugeX + 1, ty, i % 2 === 0 ? 9 : 5, 1.5);
-    }
-
-    // --- D. SOLAR HYDROLOGICAL SENSOR TOWER ---
-    const sensorX = W * 0.82;
-    const mastH = Math.min(H * 0.235, 170);
-    const topY = waterY - mastH;
-
-    ctx.fillStyle = poleGrad;
-    ctx.fillRect(sensorX - 4.5, topY + 24, 9, mastH - 12);
-
-    // Submerged pressure/ultrasonic sensor probe
-    ctx.strokeStyle = '#334e70';
-    ctx.lineWidth = 2;
-    ctx.beginPath();
-    ctx.moveTo(sensorX - 10, topY + 52);
-    ctx.lineTo(sensorX - 24, waterY + 24);
-    ctx.stroke();
-
-    // Telemetry control box
-    ctx.fillStyle = '#f8fafc';
-    ctx.strokeStyle = '#1e3a6d';
-    ctx.lineWidth = 1.4;
-    ctx.beginPath();
-    ctx.roundRect(sensorX - 16, topY + 34, 32, 24, 5);
-    ctx.fill();
-    ctx.stroke();
-
-    ctx.fillStyle = `rgba(14, 165, 233, ${0.5 + 0.5 * Math.sin(t * 0.007)})`;
-    ctx.beginPath();
-    ctx.arc(sensorX - 6, topY + 46, 3.8, 0, Math.PI * 2);
-    ctx.fill();
-    ctx.fillStyle = '#0f274d';
-    ctx.fillRect(sensorX + 2, topY + 42, 9, 6);
-
-    // Tilted Solar Panel
-    ctx.save();
-    ctx.translate(sensorX, topY + 16);
-    ctx.rotate(-0.14);
-    ctx.fillStyle = '#0c4a6e';
-    ctx.strokeStyle = '#38bdf8';
-    ctx.lineWidth = 1.3;
-    ctx.beginPath();
-    ctx.roundRect(-25, -11, 50, 19, 3);
-    ctx.fill();
-    ctx.stroke();
-    ctx.strokeStyle = 'rgba(186, 230, 253, 0.45)';
-    ctx.lineWidth = 0.8;
-    for (let sx = -12; sx <= 12; sx += 12) {
-      ctx.beginPath();
-      ctx.moveTo(sx, -11);
-      ctx.lineTo(sx, 8);
-      ctx.stroke();
-    }
-    ctx.beginPath();
-    ctx.moveTo(-25, -1.5);
-    ctx.lineTo(25, -1.5);
-    ctx.stroke();
-    ctx.restore();
-
-    // Wireless Telemetry Signal Arcs
-    for (let r = 0; r < 3; r++) {
-      const cycle = ((t * 0.0014) + r * 0.33) % 1;
-      const radius = 14 + cycle * 30;
-      const alpha = (1 - cycle) * 0.65;
-      ctx.strokeStyle = `rgba(2, 132, 199, ${alpha})`;
-      ctx.lineWidth = 1.8;
-      ctx.beginPath();
-      ctx.arc(sensorX, topY - 4, radius, -Math.PI * 0.78, -Math.PI * 0.22);
-      ctx.stroke();
-    }
-  }
-
-  function drawFloatingSensorBuoy(waterY, t) {
-    const bx = W * 0.46;
-    const waveY = waterY + Math.sin(bx * 0.008 + t * 0.0018) * 5;
-    const tilt = Math.cos(bx * 0.008 + t * 0.0018) * 0.14;
-
-    ctx.save();
-    ctx.translate(bx, waveY);
-    ctx.rotate(tilt);
-
-    // Buoy yellow hull
-    ctx.fillStyle = '#f59e0b';
-    ctx.strokeStyle = '#92400e';
-    ctx.lineWidth = 1.2;
-    ctx.beginPath();
-    ctx.arc(0, 0, 10, Math.PI, 0);
-    ctx.lineTo(8, 5);
-    ctx.lineTo(-8, 5);
-    ctx.closePath();
-    ctx.fill();
-    ctx.stroke();
-
-    // Antenna mast & blinking telemetry beacon
-    ctx.strokeStyle = '#1e3a5f';
-    ctx.lineWidth = 1.5;
-    ctx.beginPath();
-    ctx.moveTo(0, -10);
-    ctx.lineTo(0, -24);
-    ctx.stroke();
-
-    const blink = 0.45 + 0.55 * Math.sin(t * 0.009);
-    ctx.fillStyle = `rgba(22, 163, 74, ${blink})`;
-    ctx.beginPath();
-    ctx.arc(0, -25, 3, 0, Math.PI * 2);
-    ctx.fill();
-    ctx.restore();
-
-    // Concentric surface ripple around buoy
-    const ripCycle = (t * 0.0008) % 1;
-    ctx.strokeStyle = `rgba(255, 255, 255, ${(1 - ripCycle) * 0.55})`;
-    ctx.lineWidth = 1;
-    ctx.beginPath();
-    ctx.ellipse(bx, waveY + 4, 10 + ripCycle * 26, 2.5 + ripCycle * 5, 0, 0, Math.PI * 2);
-    ctx.stroke();
-  }
-
-  function drawFish(fx, fy, len, dir, t, phase, hue, belly) {
-    const tailWag = Math.sin(t * 0.012 + phase) * (len * 0.22);
-    const bob = Math.sin(t * 0.003 + phase) * 2.5;
-    ctx.save();
-    ctx.translate(fx, fy + bob);
-    ctx.scale(dir, 1);
-
-    // Two-tone realistic fish body
-    const fg = ctx.createLinearGradient(0, -len * 0.25, 0, len * 0.25);
-    fg.addColorStop(0, hue);
-    fg.addColorStop(1, belly);
-    ctx.globalAlpha = 0.52;
-    ctx.fillStyle = fg;
-    ctx.beginPath();
-    ctx.moveTo(len * 0.55, 0);
-    ctx.quadraticCurveTo(len * 0.1, -len * 0.28, -len * 0.42, 0);
-    ctx.quadraticCurveTo(len * 0.1, len * 0.28, len * 0.55, 0);
-    ctx.closePath();
-    ctx.fill();
-
-    // Forked tail fin
-    ctx.fillStyle = hue;
-    ctx.beginPath();
-    ctx.moveTo(-len * 0.38, 0);
-    ctx.lineTo(-len * 0.72, -len * 0.24 + tailWag);
-    ctx.lineTo(-len * 0.62, tailWag * 0.5);
-    ctx.lineTo(-len * 0.72, len * 0.24 + tailWag);
-    ctx.closePath();
-    ctx.fill();
-
-    // Dorsal fin
-    ctx.beginPath();
-    ctx.moveTo(len * 0.08, -len * 0.18);
-    ctx.lineTo(-len * 0.16, -len * 0.32);
-    ctx.lineTo(-len * 0.18, -len * 0.14);
-    ctx.closePath();
-    ctx.fill();
-
-    // Eye glint
-    ctx.globalAlpha = 0.8;
-    ctx.fillStyle = '#ffffff';
-    ctx.beginPath();
-    ctx.arc(len * 0.32, -len * 0.05, Math.max(1.1, len * 0.055), 0, Math.PI * 2);
-    ctx.fill();
-
-    ctx.restore();
-  }
-
-  function drawRiverAndFish(waterY, t) {
-    const waterDepth = Math.max(70, H - waterY);
-
-    // Rich color-graded translucent river water
-    const waterGrad = ctx.createLinearGradient(0, waterY, 0, H);
-    waterGrad.addColorStop(0.0, 'rgba(56, 189, 248, 0.62)');
-    waterGrad.addColorStop(0.32, 'rgba(2, 132, 199, 0.74)');
-    waterGrad.addColorStop(0.75, 'rgba(12, 74, 110, 0.84)');
-    waterGrad.addColorStop(1.0, 'rgba(6, 38, 68, 0.92)');
-
-    ctx.fillStyle = waterGrad;
-    ctx.beginPath();
-    ctx.moveTo(0, H);
-    for (let x = 0; x <= W + 12; x += 12) {
-      const y = waterY + Math.sin(x * 0.008 + t * 0.0018) * 5;
-      ctx.lineTo(x, y);
-    }
-    ctx.lineTo(W, H);
-    ctx.closePath();
-    ctx.fill();
-
-    // Warm sunlit sky reflection shimmer column on water
-    const reflGrad = ctx.createLinearGradient(W * 0.52, waterY, W * 0.52, waterY + waterDepth * 0.7);
-    reflGrad.addColorStop(0, 'rgba(255, 248, 225, 0.34)');
-    reflGrad.addColorStop(1, 'rgba(255, 248, 225, 0)');
-    ctx.fillStyle = reflGrad;
-    ctx.beginPath();
-    ctx.ellipse(W * 0.52, waterY + 26, W * 0.16, waterDepth * 0.45, 0, 0, Math.PI * 2);
-    ctx.fill();
-
-    // Underwater Swimming Fish
-    fishes.forEach((f) => {
-      f.x += f.dir * f.speed * 16;
-      if (f.dir === 1 && f.x > 1.08) f.x = -0.08;
-      if (f.dir === -1 && f.x < -0.08) f.x = 1.08;
-      drawFish(f.x * W, waterY + f.depth * waterDepth, f.len, f.dir, t, f.phase, f.hue, f.belly);
-    });
-
-    // Rising water bubbles
-    bubbles.forEach((b) => {
-      const cycle = (b.offset + t * b.speed) % 1;
-      const by = H - cycle * (waterDepth - 10);
-      const bx = b.x * W + Math.sin(t * 0.004 + b.offset * 10) * 4;
-      const alpha = Math.sin(cycle * Math.PI) * 0.48;
-      ctx.strokeStyle = `rgba(224, 242, 254, ${alpha})`;
-      ctx.lineWidth = 1;
-      ctx.beginPath();
-      ctx.arc(bx, by, b.r, 0, Math.PI * 2);
-      ctx.stroke();
-    });
-
-    // Flowing foreground wave layers
-    const waveLayers = [
-      { amp: 6.5, freq: 0.011, speed: -0.0022, yOff: 16, color: 'rgba(14, 165, 233, 0.22)' },
-      { amp: 8.5, freq: 0.007, speed: 0.0015, yOff: 38, color: 'rgba(6, 38, 68, 0.26)' }
-    ];
-    waveLayers.forEach((L) => {
-      ctx.fillStyle = L.color;
-      ctx.beginPath();
-      ctx.moveTo(0, H);
-      for (let x = 0; x <= W + 12; x += 12) {
-        const y = waterY + L.yOff + Math.sin(x * L.freq + t * L.speed) * L.amp;
-        ctx.lineTo(x, y);
-      }
-      ctx.lineTo(W, H);
-      ctx.closePath();
-      ctx.fill();
-    });
-
-    // Sunlight surface sparkles
-    sparkles.forEach((sp) => {
-      const a = 0.22 + 0.58 * Math.abs(Math.sin(t * 0.003 + sp.phase));
-      const sx = sp.rx * W;
-      const sy = waterY + 6 + sp.ry * (waterDepth - 16);
-      ctx.fillStyle = `rgba(255, 255, 255, ${a})`;
-      ctx.fillRect(sx, sy, 18, 1.4);
-    });
-
-    // Camera-Measured AI Optical Waterline Lock
-    const lockAlpha = Math.min(1, Math.max(0, (t - 1050) / 800));
-    if (lockAlpha > 0) {
-      ctx.save();
-      ctx.strokeStyle = `rgba(22, 163, 74, ${0.85 * lockAlpha})`;
-      ctx.lineWidth = 1.6;
-      ctx.setLineDash([7, 5]);
-      ctx.beginPath();
-      ctx.moveTo(0, waterY);
-      ctx.lineTo(W, waterY);
-      ctx.stroke();
-      ctx.setLineDash([]);
-
-      // Live Camera Water-Level Readout Pill
-      const tagW = 204;
-      const tagH = 25;
-      const tagX = Math.max(20, Math.min(W - tagW - 20, W * 0.52 - tagW / 2));
-      const tagY = waterY - tagH - 10;
-
-      ctx.fillStyle = `rgba(6, 25, 49, ${0.88 * lockAlpha})`;
-      ctx.beginPath();
-      ctx.roundRect(tagX, tagY, tagW, tagH, 6);
-      ctx.fill();
-
-      ctx.fillStyle = `rgba(22, 163, 74, ${lockAlpha})`;
-      ctx.beginPath();
-      ctx.arc(tagX + 12, tagY + tagH / 2, 3.5, 0, Math.PI * 2);
-      ctx.fill();
-
-      ctx.fillStyle = `rgba(248, 250, 252, ${lockAlpha})`;
-      ctx.font = '600 10px "IBM Plex Mono", monospace';
-      ctx.textBaseline = 'middle';
-      ctx.fillText('CAMERA LOCK  1.72m  SAFE', tagX + 22, tagY + tagH / 2);
-      ctx.restore();
-    }
-  }
-
-  let startTs = null;
-  function render(ts) {
-    if (!startTs) startTs = ts;
-    const t = ts - startTs;
-
-    ctx.clearRect(0, 0, W, H);
-
-    // Living water baseline (~72% down the viewport)
-    const waterY = H * 0.72 - Math.sin(t * 0.0012) * 3;
-
-    // 1. Color-graded atmospheric sky & sunbeams
-    drawSkyAndAtmosphere(waterY);
-
-    // 2. Shaded drifting clouds
-    clouds.forEach((c) => {
-      c.x = (c.x + c.v * 16) % 1.18;
-      drawCloud((c.x - 0.09) * W, c.y * H, c.s);
-    });
-
-    // 3. Multi-plane faceted mountains, pine forests & right embankment
-    drawMountainsForestAndBanks(waterY, t);
-
-    // 4. Gliding valley birds
-    birds.forEach((b) => {
-      b.x = (b.x + b.vx * 16) % 1.15;
-      drawBird((b.x - 0.07) * W, b.y * H, b.s, t, b.phase);
-    });
-
-    // 5. Realistic concrete dam, spillway arches & mist
-    drawRealisticDam(waterY, t);
-
-    // 6. Monitoring Station (Control Cabin, Pole-Mounted Camera, Staff Gauge, Solar Sensor Tower)
-    drawMonitoringStation(waterY, t);
-
-    // 7. Floating yellow hydrological telemetry buoy bobbing on the river
-    drawFloatingSensorBuoy(waterY, t);
-
-    // 8. Rich translucent river water, reflections, swimming fish, bubbles & waterline lock
-    drawRiverAndFish(waterY, t);
-
-    if (!redirected) {
-      requestAnimationFrame(render);
-    }
-  }
-
-  requestAnimationFrame(render);
+  resize();
+  requestAnimationFrame(frame);
 })();
