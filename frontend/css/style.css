@@ -272,11 +272,16 @@ h6 {
   letter-spacing: -0.02em;
   text-wrap: balance;
 }
+
 p {
   font-family: var(--font-sans);
   text-wrap: pretty;
 }
-.page { animation: pageEnter 320ms var(--ease-out) both; }
+
+.page {
+  animation: pageEnter 320ms var(--ease-out) both;
+}
+
 @keyframes pageEnter {
   from {
     opacity: 0;
@@ -691,7 +696,8 @@ body:has(.app-sidebar) {
   display: flex;
   align-items: center;
   justify-content: space-between;
-  padding: 0 32px;
+  gap: 16px;
+  padding: 0 var(--page-pad, 32px);
   padding-top: env(safe-area-inset-top, 0px);
   background: var(--surface-glass);
   backdrop-filter: blur(14px);
@@ -703,14 +709,16 @@ body:has(.app-sidebar) {
 .topbar-left {
   display: flex;
   align-items: center;
-  gap: 16px;
+  gap: 12px;
   min-width: 0;
+  flex: 1;
   text-align: left;
 }
 
 .topbar-user-section {
   display: flex;
   flex-direction: column;
+  justify-content: center;
   min-width: 0;
   text-align: left;
 }
@@ -723,6 +731,9 @@ body:has(.app-sidebar) {
   letter-spacing: -0.015em;
   text-align: left;
   font-family: var(--font-display);
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
 }
 
 .topbar-date {
@@ -735,12 +746,14 @@ body:has(.app-sidebar) {
   margin-top: 2px;
   text-align: left;
   font-family: var(--font-sans);
+  white-space: nowrap;
 }
 
 .topbar-actions {
   display: flex;
   align-items: center;
-  gap: 12px;
+  gap: 10px;
+  flex-shrink: 0;
 }
 
 /* Distinct Topbar Log Out Button (Image 3) */
@@ -972,7 +985,8 @@ body:has(.app-sidebar) {
   color: var(--emergency-text);
 }
 
-.nav-toggle {
+.nav-toggle,
+.btn-icon.nav-toggle {
   display: none;
   width: 40px;
   height: 40px;
@@ -3556,7 +3570,8 @@ input::-ms-clear {
     padding-left: 0;
   }
 
-  .nav-toggle {
+  .nav-toggle,
+  .btn-icon.nav-toggle {
     display: inline-grid;
   }
 
