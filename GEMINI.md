@@ -7,7 +7,7 @@ This file is the authoritative memory and living changelog for **RiverGuard AI**
 ## 1. Project Identity & Structure
 
 - **Application:** RiverGuard AI — Water Level Monitoring & Flood Early Warning System
-- **GitHub Repository:** `https://github.com/krishnaprasath906/project.git` (branch `main`)
+- **GitHub Repository:** `https://github.com/Krishnaprasath100/Flood-Detection-System.git` (branch `main`)
 - **Primary Administrator Account:** `krishnaprasath720@gmail.com` (protected from deletion; auto-verified)
 - **Workspace Layout:**
   - `frontend/` — All HTML pages (12 pages), CSS (`css/style.css`, `css/pages/*.css`), JS (`js/*.js`), vector/PNG brand assets (`images/`), and PWA `manifest.json`.
