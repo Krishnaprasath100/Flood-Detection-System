@@ -8,7 +8,7 @@
    - Status colours are fixed: SAFE #16A34A · WATCH #FACC15 · WARNING #F97316 · EMERGENCY #DC2626
    ========================================================================== */
 
-@import url('https://fonts.googleapis.com/css2?family=Outfit:wght@500;600;700;800&family=DM+Sans:ital,opsz,wght@0,9..40,400;0,9..40,500;0,9..40,600;0,9..40,700;1,9..40,400&family=IBM+Plex+Mono:wght@400;500;600&display=swap');
+@import url('https://fonts.googleapis.com/css2?family=Plus+Jakarta+Sans:wght@600;700;800&family=Poppins:wght@400;500;600;700&family=IBM+Plex+Mono:wght@400;500;600&display=swap');
 
 /* --------------------------------------------------------------------------
    1. TOKENS & COLOR THEME (Executive Oceanic Sky-Blue Hydrological Suite)
@@ -78,9 +78,9 @@
   --info-soft: #E0F2FE;
   --info-border: #BAE6FD;
 
-  /* Type — Executive Display + Precision UI + Instrument Mono */
-  --font-display: 'Outfit', -apple-system, BlinkMacSystemFont, 'Segoe UI', sans-serif;
-  --font-sans: 'DM Sans', -apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto, sans-serif;
+  /* Type — Canva Sans (Bold) Headings + Poppins Body & Descriptions + IBM Plex Mono Telemetry */
+  --font-display: 'Canva Sans', 'Plus Jakarta Sans', 'Poppins', -apple-system, BlinkMacSystemFont, 'Segoe UI', sans-serif;
+  --font-sans: 'Poppins', -apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto, sans-serif;
   --font-mono: 'IBM Plex Mono', ui-monospace, SFMono-Regular, Consolas, monospace;
   --text-xs: 12px;
   --text-sm: 13px;
@@ -254,11 +254,14 @@ h1, h2, h3, h4, h5, h6 {
   font-family: var(--font-display);
   color: var(--text);
   font-weight: 700;
-  line-height: 1.2;
-  letter-spacing: -0.025em;
+  line-height: 1.22;
+  letter-spacing: -0.02em;
   text-wrap: balance;
 }
-p { text-wrap: pretty; }
+p {
+  font-family: var(--font-sans);
+  text-wrap: pretty;
+}
 .page { animation: pageEnter 320ms var(--ease-out) both; }
 @keyframes pageEnter {
   from { opacity: 0; transform: translateY(6px); }

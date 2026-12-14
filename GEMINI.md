@@ -66,9 +66,9 @@ python -m backend.test_suite   # Runs all 37 automated verification tests
 ## 4. UI / UX Design System & User Preferences
 
 - **Theme:** Water-based **Oceanic Sky Blue** (`#0284C7` / `#0EA5E9` accents, `#F3F8FC` light background, `#04111F` dark background, deep marine gradient sidebar). All green sidebar/button colors were removed.
-- **Typography (3-Font Executive Pairing across all 12 HTML pages):**
-  - Headings / Display (`--font-display`): **`Outfit`**
-  - Body / UI (`--font-sans`): **`DM Sans`**
+- **Typography (Classic Executive Pairing across all 12 HTML pages):**
+  - Headings / Display (`--font-display`): **`Canva Sans` (Bold, 700)** (with `Plus Jakarta Sans` geometric web fallback)
+  - Paragraphs / Descriptions / Body (`--font-sans`): **`Poppins`**
   - Telemetry / Metrics (`--font-mono`): **`IBM Plex Mono`** with `font-variant-numeric: tabular-nums`
 - **Brand Identity:** Custom 3D hydrological emblem (`frontend/images/logo.png`, `logo-192.png`, `logo-512.png`, `favicon.png`, `favicon.ico`, `logo.svg`, `favicon.svg`, `manifest.json`).
 - **Responsive Design:** Mobile, Tablet, and Desktop aligned (`viewport-fit=cover`, `100dvh`, touch-friendly controls).
