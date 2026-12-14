@@ -179,9 +179,9 @@ html, body {
   font-size: 9.5px;
   font-weight: 600;
   letter-spacing: 0.18em;
-  color: #0c2c52;
+  color: #e0f2fe;
   opacity: 0;
-  text-shadow: 0 1px 10px rgba(255, 255, 255, 0.85);
+  text-shadow: 0 1px 8px rgba(4, 18, 36, 0.75);
   animation: fade-up 0.65s cubic-bezier(0.16, 1, 0.3, 1) 1.2s forwards;
 }
 
@@ -189,7 +189,7 @@ html, body {
   display: inline-block;
   width: 34px;
   height: 1.5px;
-  background: var(--sky-dark);
+  background: #38bdf8;
   vertical-align: middle;
   margin-left: 10px;
 }
