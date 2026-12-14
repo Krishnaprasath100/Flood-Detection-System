@@ -1,4 +1,5 @@
 import os
+import hashlib
 from pathlib import Path
 from flask import Blueprint, request, jsonify, session, current_app
 from werkzeug.utils import secure_filename
@@ -10,6 +11,27 @@ from backend.services.alert_service import create_alert
 from backend.services.flood_detection import get_current_thresholds, classify_flood_risk
 
 analysis_bp = Blueprint('analysis', __name__, url_prefix='/api')
+
+
+def find_existing_upload_by_hash(file_bytes: bytes, upload_dir: Path):
+    """
+    Returns the Path of an already-saved file in `upload_dir` whose content
+    matches `file_bytes` (SHA-256), or None if this is a brand-new image.
+    """
+    target_size = len(file_bytes)
+    target_hash = hashlib.sha256(file_bytes).hexdigest()
+
+    for existing in upload_dir.iterdir():
+        if not existing.is_file() or existing.name.startswith('.'):
+            continue
+        try:
+            if existing.stat().st_size != target_size:
+                continue
+            if hashlib.sha256(existing.read_bytes()).hexdigest() == target_hash:
+                return existing
+        except OSError:
+            continue
+    return None
 
 @analysis_bp.route('/analyze-image', methods=['POST'])
 def handle_analyze_image():
@@ -53,10 +75,21 @@ def handle_analyze_image():
         }), 400
 
     Config.UPLOAD_FOLDER.mkdir(parents=True, exist_ok=True)
-    timestamp_prefix = datetime.now().strftime('%Y%m%d_%H%M%S')
-    saved_filename = f"{timestamp_prefix}_{orig_filename}"
-    saved_path = Config.UPLOAD_FOLDER / saved_filename
-    file.save(str(saved_path))
+    file_bytes = file.read()
+    existing_path = find_existing_upload_by_hash(file_bytes, Config.UPLOAD_FOLDER)
+
+    if existing_path is not None:
+        # Repeated image: reuse existing file, do NOT save a duplicate copy
+        saved_path = existing_path
+        saved_filename = existing_path.name
+        is_new_upload = False
+    else:
+        # New image: save to uploads folder
+        timestamp_prefix = datetime.now().strftime('%Y%m%d_%H%M%S')
+        saved_filename = f"{timestamp_prefix}_{orig_filename}"
+        saved_path = Config.UPLOAD_FOLDER / saved_filename
+        saved_path.write_bytes(file_bytes)
+        is_new_upload = True
     
     # Check if manual calibration was passed (e.g. from station config)
     manual_calib = None
@@ -74,6 +107,12 @@ def handle_analyze_image():
     analysis_result = analyze_image(saved_path, user_id=user_id, manual_calibration=manual_calib)
     
     if not analysis_result['success']:
+        # Remove newly saved file if validation/scene check failed so invalid files don't clutter uploads
+        if is_new_upload and saved_path.exists():
+            try:
+                saved_path.unlink()
+            except OSError:
+                pass
         return jsonify({
             'success': False,
             'message': analysis_result.get('error', 'Image analysis could not be completed.'),
@@ -81,6 +120,7 @@ def handle_analyze_image():
             'metadata': analysis_result.get('metadata'),
             'quality': analysis_result.get('quality')
         }), 422
+    analysis_result['is_duplicate_upload'] = not is_new_upload
         
     # Store in database
     conn = get_db_connection()

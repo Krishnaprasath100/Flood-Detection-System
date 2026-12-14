@@ -184,33 +184,12 @@ function renderCurrentAnalysis(curr, smtpInfo, counts) {
               CRITICAL FLOOD EMERGENCY &bull; AUTOMATIC EMAIL DISPATCHED
             </div>
             <div style="font-size:13px; color:#F8FAFC; margin-top:3px; line-height:1.4;">
-              High water level (<strong style="color:#DC2626;">${isCalibrated ? `${waterLevel.toFixed(2)}m` : 'CRITICAL OVERFLOW'}</strong>) has crossed flood threshold ${threshold.toFixed(2)}m. Automated emergency notification was dispatched to <strong style="color:#38BDF8;">${recipient}</strong> from <strong style="color:#7DD3FC;">${sender}</strong>.
+              High water level (<strong style="color:#DC2626;">${isCalibrated ? `${waterLevel.toFixed(2)}m` : 'CRITICAL OVERFLOW'}</strong>) has crossed flood threshold ${threshold.toFixed(2)}m. Immediate flood response is advised.
             </div>
           </div>
         </div>
         <button type="button" onclick="triggerTestEmail()" class="btn-command" style="background:#DC2626; color:#FFFFFF; font-size:12px; padding:9px 18px; border-radius:6px; box-shadow:0 0 14px rgba(220,38,38,0.5);">
           <i class="fas fa-paper-plane"></i> Re-transmit Alert Email
-        </button>
-      </div>
-    `;
-  } else if (isWarning) {
-    dispatchBannerHtml = `
-      <div class="warning-auto-dispatch-alert">
-        <div style="display:flex; align-items:center; gap:14px;">
-          <div class="warning-hazard-icon-circle">
-            <i class="fas fa-exclamation-circle"></i>
-          </div>
-          <div>
-            <div style="font-weight:800; font-size:15px; color:#F97316; letter-spacing:0.5px;">
-              ELEVATED WATER LEVEL WARNING &bull; ACTIVE SURGE ADVISORY
-            </div>
-            <div style="font-size:13px; color:#F8FAFC; margin-top:3px; line-height:1.4;">
-              River water level (<strong style="color:#F97316;">${isCalibrated ? `${waterLevel.toFixed(2)}m` : 'SURGE RISK'}</strong>) has reached warning threshold ${threshold.toFixed(2)}m. Advisory status dispatched to <strong style="color:#38BDF8;">${recipient}</strong>.
-            </div>
-          </div>
-        </div>
-        <button type="button" onclick="triggerTestEmail()" class="btn-command" style="background:#F97316; color:#FFFFFF; font-size:12px; padding:9px 18px; border-radius:6px;">
-          <i class="fas fa-paper-plane"></i> Send Test Notice
         </button>
       </div>
     `;
@@ -236,11 +215,6 @@ function renderCurrentAnalysis(curr, smtpInfo, counts) {
 
         <div class="alert-card-meta">
           <div class="alert-meta-time"><i class="far fa-clock"></i> <span>Detection:</span> <strong>${createdAt}</strong></div>
-          <div class="alert-meta-route">
-            <span class="route-chip sender" title="Dispatch Sender"><i class="fas fa-paper-plane"></i> ${sender}</span>
-            <span class="route-arrow">→</span>
-            <span class="route-chip recipient" title="Admin Recipient"><i class="fas fa-user-shield"></i> ${recipient}</span>
-          </div>
         </div>
       </div>
 
@@ -252,19 +226,19 @@ function renderCurrentAnalysis(curr, smtpInfo, counts) {
           <!-- Large Metric Display -->
           <div style="display:flex; align-items:baseline; gap:14px; margin-bottom:12px; flex-wrap:wrap;">
             ${isCalibrated ? `
-              <span style="font-size:42px; font-weight:800; color:#F8FAFC; line-height:1; font-family:'Plus Jakarta Sans', sans-serif;">
+              <span style="font-size:42px; font-weight:800; color:#F8FAFC; line-height:1; font-family:'DM Sans', sans-serif;">
                 ${waterLevel.toFixed(2)}
               </span>
               <span style="font-size:18px; font-weight:700; color:#38BDF8; letter-spacing:0.5px;">METRES</span>
-              <span style="font-size:13px; color:#94A3B8; font-family:'Plus Jakarta Sans', sans-serif;">
+              <span style="font-size:13px; color:#94A3B8; font-family:'DM Sans', sans-serif;">
                 (Current River Surface Level)
               </span>
             ` : `
               <div>
-                <span style="font-size:24px; font-weight:700; color:#FACC15; line-height:1.2; display:block; font-family:'Plus Jakarta Sans', sans-serif;">
+                <span style="font-size:24px; font-weight:700; color:#FACC15; line-height:1.2; display:block; font-family:'DM Sans', sans-serif;">
                   Normal River Water Level
                 </span>
-                <span style="font-size:13px; color:#94A3B8; font-family:'Plus Jakarta Sans', sans-serif; margin-top:4px; display:block;">
+                <span style="font-size:13px; color:#94A3B8; font-family:'DM Sans', sans-serif; margin-top:4px; display:block;">
                   Surface detected within safe river boundary (Y: ${curr.waterline_y || '384'}px)
                 </span>
               </div>
@@ -273,7 +247,7 @@ function renderCurrentAnalysis(curr, smtpInfo, counts) {
 
           <!-- Clean Level Gauge Progress Bar -->
           <div style="margin: 16px 0 18px 0;">
-            <div style="display:flex; justify-content:space-between; font-size:12px; font-family:'Plus Jakarta Sans', sans-serif; color:#CBD5E1; margin-bottom:6px;">
+            <div style="display:flex; justify-content:space-between; font-size:12px; font-family:'DM Sans', sans-serif; color:#CBD5E1; margin-bottom:6px;">
               <span style="font-weight:600;">Hydrometric Gauge (0m – 6m)</span>
               <span style="color:${badgeColor}; font-weight:700;">
                 ${isCalibrated ? `${waterLevel.toFixed(2)}m (${gaugePct.toFixed(0)}%)` : `Current: Safe`}
@@ -323,7 +297,7 @@ function renderCurrentAnalysis(curr, smtpInfo, counts) {
           </div>
 
           <!-- Simple, Human Understandable Summary -->
-          <div style="background:rgba(255,255,255,0.04); padding:14px 16px; border-radius:10px; border-left:4px solid ${badgeColor}; font-family:'Plus Jakarta Sans', sans-serif;">
+          <div style="background:rgba(255,255,255,0.04); padding:14px 16px; border-radius:10px; border-left:4px solid ${badgeColor}; font-family:'DM Sans', sans-serif;">
             <div style="font-size:13px; font-weight:700; color:${badgeColor}; margin-bottom:4px;">
               <i class="fas fa-circle-check"></i> ${isSafe ? 'River Water Level Normal' : `${level} Flood Advisory`}
             </div>
@@ -340,13 +314,13 @@ function renderCurrentAnalysis(curr, smtpInfo, counts) {
         ${hasImage ? `
           <div class="alert-hud-preview-box">
             <div>
-              <div style="font-family:'Plus Jakarta Sans', sans-serif; font-size:12px; font-weight:600; color:#38BDF8; margin-bottom:8px; display:flex; justify-content:space-between; align-items:center;">
+              <div style="font-family:'DM Sans', sans-serif; font-size:12px; font-weight:600; color:#38BDF8; margin-bottom:8px; display:flex; justify-content:space-between; align-items:center;">
                 <span><i class="fas fa-camera"></i> Live Camera Scan</span>
                 <span style="color:#10B981; font-weight:700;">● Active</span>
               </div>
               <div class="alert-hud-img-wrap">
                 <img src="${imgUrl}" alt="River Analysis Scan">
-                <div style="position:absolute; bottom:6px; left:8px; right:8px; background:rgba(7,17,31,0.88); padding:5px 10px; border-radius:6px; font-family:'Plus Jakarta Sans', sans-serif; font-size:11px; color:#F8FAFC; display:flex; justify-content:space-between; align-items:center;">
+                <div style="position:absolute; bottom:6px; left:8px; right:8px; background:rgba(7,17,31,0.88); padding:5px 10px; border-radius:6px; font-family:'DM Sans', sans-serif; font-size:11px; color:#F8FAFC; display:flex; justify-content:space-between; align-items:center;">
                   <span>Waterline: ${isCalibrated ? `${waterLevel.toFixed(2)}m` : 'Detected'}</span>
                   <span style="color:${badgeColor}; font-weight:700;">● ${level}</span>
                 </div>

@@ -209,7 +209,6 @@ function renderAppHeader(u) {
         </div>
       </div>
       <div class="topbar-actions header-right-actions">
-        <span class="system-chip" title="Monitoring network status"><span class="status-dot live"></span> All systems operational</span>
         <button class="btn-icon borderless" id="themeToggleBtn" title="Switch theme" aria-label="Switch theme">
           <i class="fas fa-moon" id="themeToggleIcon"></i>
         </button>
@@ -373,7 +372,7 @@ function renderAccessNotice(u) {
         <div class="access-notice-compact-left">
           <span class="access-notice-icon"><i class="fas fa-lock"></i></span>
           <span class="access-notice-text">
-            <strong>Account pending approval:</strong> Live monitor, Analysis results, Active alerts, and Analytics will unlock once approved by Admin.
+            <strong>Account pending approval:</strong> The Account will be approved as soon as Possible (Admin).
           </span>
         </div>
         <a href="profile.html" class="access-notice-btn">Check Status <i class="fas fa-arrow-right"></i></a>

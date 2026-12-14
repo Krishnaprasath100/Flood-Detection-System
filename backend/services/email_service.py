@@ -204,3 +204,144 @@ def log_email_record(alert_id, recipient, subject, status, error_message):
         conn.close()
     except Exception as e:
         print(f"Error logging email record: {e}")
+
+
+def send_clearance_request_email(user_data):
+    """
+    Sends a Priority Clearance approval request email containing the new user's
+    full details directly to the Primary Administrator (krishnaprasath720@gmail.com).
+    """
+    cfg = get_active_smtp_config()
+    admin_recipient = 'krishnaprasath720@gmail.com'
+    sender = cfg['from_email'] or cfg['user'] or 'rivergaurd@gmail.com'
+
+    user_id = user_data.get('id', 'N/A')
+    user_name = user_data.get('name') or 'New Operator'
+    user_email = user_data.get('email') or 'Not provided'
+    user_phone = user_data.get('phone') or 'Not provided'
+    user_role = user_data.get('role') or 'operator'
+    created_at = user_data.get('created_at') or 'N/A'
+    requested_at = datetime.now().strftime('%Y-%m-%d %H:%M:%S')
+
+    subject = f"[RiverGuard AI] Priority Clearance Request — {user_name}"
+
+    text_content = f"""RiverGuard AI — New User Priority Clearance Request
+==================================================
+A new operator has requested priority account approval.
+
+NEW USER DETAILS:
+- User ID:       #{user_id}
+- Full Name:     {user_name}
+- Email:         {user_email}
+- Phone:         {user_phone}
+- Role:          {user_role}
+- Registered At: {created_at}
+- Requested At:  {requested_at}
+
+ACTION REQUIRED:
+Please sign in to the RiverGuard AI Admin Console (User Verification) to review and approve this account.
+==================================================
+"""
+
+    html_content = f"""<!DOCTYPE html>
+<html>
+<head>
+<meta charset="UTF-8">
+<title>{subject}</title>
+</head>
+<body style="margin:0; padding:24px; background-color:#F3F8FC; font-family:'Segoe UI',Roboto,Helvetica,Arial,sans-serif; color:#0B192C;">
+  <table width="100%" cellpadding="0" cellspacing="0" style="max-width:580px; margin:0 auto; background-color:#FFFFFF; border:1px solid #DCE6F0; border-radius:14px; overflow:hidden;">
+    <tr>
+      <td style="padding:24px 28px; background:linear-gradient(135deg, #061931 0%, #0A2547 100%); border-bottom:3px solid #0284C7;">
+        <h1 style="margin:0; font-size:20px; color:#FFFFFF; letter-spacing:-0.02em;">RiverGuard <span style="color:#38BDF8;">AI</span></h1>
+        <p style="margin:4px 0 0 0; font-size:12px; color:#7DD3FC; letter-spacing:0.06em; text-transform:uppercase;">Priority Clearance Approval Request</p>
+      </td>
+    </tr>
+    <tr>
+      <td style="padding:26px 28px;">
+        <p style="margin:0 0 18px 0; font-size:14px; color:#334861; line-height:1.6;">
+          Hello Admin,<br>
+          A new user has submitted a <strong>Priority Clearance Request</strong> and is waiting for account approval.
+        </p>
+
+        <table width="100%" cellpadding="10" cellspacing="0" style="background-color:#F3F8FC; border:1px solid #DCE6F0; border-radius:10px; margin-bottom:20px;">
+          <tr>
+            <td style="color:#5C728C; font-size:13px; border-bottom:1px solid #DCE6F0; width:38%;">Full Name</td>
+            <td style="color:#0B192C; font-weight:700; font-size:14px; border-bottom:1px solid #DCE6F0;">{user_name}</td>
+          </tr>
+          <tr>
+            <td style="color:#5C728C; font-size:13px; border-bottom:1px solid #DCE6F0;">Email Address</td>
+            <td style="color:#0284C7; font-weight:600; font-size:14px; border-bottom:1px solid #DCE6F0;">{user_email}</td>
+          </tr>
+          <tr>
+            <td style="color:#5C728C; font-size:13px; border-bottom:1px solid #DCE6F0;">Phone Number</td>
+            <td style="color:#0B192C; font-weight:600; font-size:14px; border-bottom:1px solid #DCE6F0;">{user_phone}</td>
+          </tr>
+          <tr>
+            <td style="color:#5C728C; font-size:13px; border-bottom:1px solid #DCE6F0;">Account ID / Role</td>
+            <td style="color:#0B192C; font-size:13.5px; border-bottom:1px solid #DCE6F0;">#{user_id} &bull; {user_role}</td>
+          </tr>
+          <tr>
+            <td style="color:#5C728C; font-size:13px; border-bottom:1px solid #DCE6F0;">Registered At</td>
+            <td style="color:#334861; font-size:13px; border-bottom:1px solid #DCE6F0;">{created_at}</td>
+          </tr>
+          <tr>
+            <td style="color:#5C728C; font-size:13px;">Request Time</td>
+            <td style="color:#334861; font-size:13px;">{requested_at}</td>
+          </tr>
+        </table>
+
+        <div style="padding:12px 16px; background-color:#E0F2FE; border-left:4px solid #0284C7; border-radius:6px; font-size:13px; color:#0C4A6E; line-height:1.5;">
+          Open the <strong>Admin Console</strong> in RiverGuard AI to verify and unlock this operator's account.
+        </div>
+      </td>
+    </tr>
+    <tr>
+      <td style="padding:14px 28px; background-color:#F8FAFC; border-top:1px solid #DCE6F0; font-size:11.5px; color:#64748B; text-align:center;">
+        RiverGuard AI Station Administration &bull; Automated Clearance Request
+      </td>
+    </tr>
+  </table>
+</body>
+</html>"""
+
+    msg = MIMEMultipart('alternative')
+    msg['Subject'] = subject
+    msg['From'] = f"RiverGuard AI <{sender}>"
+    msg['To'] = admin_recipient
+    if user_email and '@' in user_email:
+        msg['Reply-To'] = user_email
+    msg.attach(MIMEText(text_content, 'plain'))
+    msg.attach(MIMEText(html_content, 'html'))
+
+    sent_via_smtp = False
+    smtp_error_detail = None
+
+    if cfg.get('password'):
+        try:
+            server = smtplib.SMTP(cfg['host'], cfg['port'], timeout=8)
+            server.ehlo()
+            if cfg['port'] == 587:
+                server.starttls()
+                server.ehlo()
+            server.login(cfg['user'], cfg['password'])
+            server.sendmail(sender, [admin_recipient], msg.as_string())
+            server.quit()
+            sent_via_smtp = True
+        except smtplib.SMTPAuthenticationError:
+            smtp_error_detail = "Gmail SMTP authentication failed (App Password required in .env)."
+            print(f"[RiverGuard AI SMTP] {smtp_error_detail}")
+        except Exception as smtp_err:
+            smtp_error_detail = f"SMTP transmission error: {str(smtp_err)}"
+            print(f"[RiverGuard AI SMTP] {smtp_error_detail}")
+    else:
+        smtp_error_detail = "SMTP_PASSWORD is not configured in .env."
+        print(f"[RiverGuard AI Clearance Request] Logged for {admin_recipient} (SMTP not configured): {user_name} <{user_email}>")
+
+    return {
+        'success': True,
+        'sent_via_smtp': sent_via_smtp,
+        'recipient': admin_recipient,
+        'subject': subject,
+        'error': smtp_error_detail
+    }

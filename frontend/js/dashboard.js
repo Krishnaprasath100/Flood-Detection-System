@@ -89,34 +89,12 @@ function renderDashboard(data) {
                 HIGH WATER LEVEL EMERGENCY &bull; AUTOMATIC EMAIL DISPATCHED
               </div>
               <div style="font-size:13px; color:#F8FAFC; margin-top:3px;">
-                River surface reached <strong>${latest.water_level !== null ? `${latest.water_level}m` : 'EMERGENCY LEVEL'}</strong>. Emergency alert automatically dispatched to <strong>krishnaprasath720@gmail.com</strong>.
+                River surface reached <strong>${latest.water_level !== null ? `${latest.water_level}m` : 'EMERGENCY LEVEL'}</strong>. Immediate flood response advised.
               </div>
             </div>
           </div>
           <a href="alerts.html" class="btn-command" style="background:#DC2626; color:#FFFFFF; font-size:12px; padding:8px 16px; border-radius:6px; box-shadow:0 0 12px rgba(220,38,38,0.5); text-decoration:none;">
             <i class="fas fa-bullhorn"></i> Inspect Flood Alert
-          </a>
-        </div>
-      `;
-    } else if (isWarn) {
-      topAlert.style.display = 'block';
-      topAlert.innerHTML = `
-        <div class="warning-auto-dispatch-alert">
-          <div style="display:flex; align-items:center; gap:14px;">
-            <div class="warning-hazard-icon-circle">
-              <i class="fas fa-exclamation-circle"></i>
-            </div>
-            <div>
-              <div style="font-weight:800; font-size:15px; color:#F97316; letter-spacing:0.5px;">
-                ELEVATED WATER LEVEL WARNING &bull; ACTIVE SURGE ADVISORY
-              </div>
-              <div style="font-size:13px; color:#F8FAFC; margin-top:3px;">
-                River water level reached <strong>${latest.water_level !== null ? `${latest.water_level}m` : 'WARNING LEVEL'}</strong>. High water advisory dispatched to <strong>krishnaprasath720@gmail.com</strong>.
-              </div>
-            </div>
-          </div>
-          <a href="alerts.html" class="btn-command" style="background:#F97316; color:#FFFFFF; font-size:12px; padding:8px 16px; border-radius:6px; text-decoration:none;">
-            <i class="fas fa-shield-alt"></i> View Active Advisory
           </a>
         </div>
       `;

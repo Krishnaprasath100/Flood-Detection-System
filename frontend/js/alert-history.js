@@ -146,7 +146,7 @@ function renderHistoryList() {
       <div class="timeline-card" style="border-left: 4.5px solid ${badgeColor};">
         <div class="timeline-card-header">
           <div>
-            <div style="display:inline-block; font-family:'Plus Jakarta Sans', sans-serif; font-size:11px; font-weight:700; color:#0284C7; letter-spacing:0.5px; margin-bottom:4px; text-transform:uppercase;">
+            <div style="display:inline-block; font-family:'DM Sans', sans-serif; font-size:11px; font-weight:700; color:#0284C7; letter-spacing:0.5px; margin-bottom:4px; text-transform:uppercase;">
               RiverGuard AI &bull; Telemetry Dispatch Log
             </div>
             <h3 style="font-size:17px; font-weight:700; color:var(--text); margin:0; display:flex; align-items:center; gap:10px; flex-wrap:wrap;">
@@ -156,10 +156,6 @@ function renderHistoryList() {
           </div>
           <div class="timeline-card-meta">
             <div><i class="far fa-clock"></i> <strong>${a.created_at}</strong></div>
-            <div style="word-break:break-all;">
-              <span style="color:#0284C7; font-weight:600;">From: ${sender}</span> &bull; 
-              <span style="color:var(--text); font-weight:600;">To: ${recipient}</span>
-            </div>
           </div>
         </div>
 
@@ -172,7 +168,6 @@ function renderHistoryList() {
           <div><span style="color:var(--text-3);">WATER LEVEL:</span> <strong style="color:var(--text);">${levelStr}</strong></div>
           <div><span style="color:var(--text-3);">TRIGGER THRESHOLD:</span> <strong style="color:var(--text);">${threshStr}</strong></div>
           <div><span style="color:var(--text-3);">AI CONFIDENCE:</span> <strong style="color:#0284C7;">${a.confidence}%</strong></div>
-          <div><span style="color:var(--text-3);">SYSTEM ACTION:</span> <strong style="color:${badgeColor};"><i class="fas ${isSafe ? 'fa-check' : 'fa-paper-plane'}"></i> ${isSafe ? 'MONITORING NOMINAL' : 'AUTOMATICALLY DISPATCHED'}</strong></div>
         </div>
 
         ${hasImage ? `

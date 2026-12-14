@@ -3,8 +3,8 @@
 <head>
   <meta charset="UTF-8">
   <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover, interactive-widget=resizes-content">
-  <meta name="theme-color" media="(prefers-color-scheme: light)" content="#F0F9FF">
-  <meta name="theme-color" media="(prefers-color-scheme: dark)" content="#031122">
+  <meta name="theme-color" media="(prefers-color-scheme: light)" content="#F3F8FC">
+  <meta name="theme-color" media="(prefers-color-scheme: dark)" content="#04111F">
   <meta name="apple-mobile-web-app-capable" content="yes">
   <meta name="apple-mobile-web-app-status-bar-style" content="default">
   <meta name="mobile-web-app-capable" content="yes">
@@ -16,7 +16,7 @@
   <script>document.documentElement.dataset.theme = localStorage.getItem('riverguard_theme') || 'light';</script>
   <link rel="preconnect" href="https://fonts.googleapis.com">
   <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
-  <link href="https://fonts.googleapis.com/css2?family=Plus+Jakarta+Sans:wght@400;500;600;700;800&family=JetBrains+Mono:wght@400;500;600&display=swap" rel="stylesheet">
+  <link href="https://fonts.googleapis.com/css2?family=Outfit:wght@500;600;700;800&family=DM+Sans:ital,opsz,wght@0,9..40,400;0,9..40,500;0,9..40,600;0,9..40,700;1,9..40,400&family=IBM+Plex+Mono:wght@400;500;600&display=swap" rel="stylesheet">
   <link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/6.5.1/css/all.min.css">
   <link rel="stylesheet" href="css/style.css">
   <link rel="stylesheet" href="css/pages/upload.css">
@@ -26,254 +26,339 @@
   <div id="appHeader"></div>
 
   <main class="page upload-shell">
-    <header class="page-header" style="justify-content:center; text-align:center;">
-      <div>
-        <span class="eyebrow"><i class="fas fa-camera"></i> Optical Hydrological Ingestion</span>
-        <h1 class="page-title">Live River Surveillance &amp; Waterline Analysis</h1>
-        <p class="page-subtitle" style="margin: 6px auto 0;">
-          Capture a live camera feed or upload river field imagery for waterline detection and flood risk classification.
+    <!-- Classic Editorial Masthead with Anchored Mode Switcher -->
+    <header class="ingestion-masthead">
+      <div class="masthead-copy">
+        <span class="masthead-kicker">Hydrological Capture Workstation</span>
+        <h1 class="masthead-title">River Surveillance &amp; Waterline Analysis</h1>
+        <p class="masthead-subtitle">
+          Capture a live field camera frame or submit a verified river photograph for OpenCV waterline extraction and flood risk classification.
         </p>
+      </div>
+
+      <div class="surveillance-mode-tabs" role="tablist" aria-label="Capture mode">
+        <button type="button" class="mode-tab-btn active" id="tabModeLiveCam" role="tab" aria-selected="true">
+          <i class="fas fa-video"></i>
+          <span>Live Camera</span>
+        </button>
+        <button type="button" class="mode-tab-btn" id="tabModeFileUpload" role="tab" aria-selected="false">
+          <i class="fas fa-file-arrow-up"></i>
+          <span>Upload Photo</span>
+        </button>
       </div>
     </header>
 
     <!-- Unverified Operator Warning Banner -->
     <div id="uploadVerificationBanner" style="display:none; margin-bottom:var(--space-6);"></div>
 
-    <!-- Surveillance Mode Selector Tabs -->
-    <div class="mode-toggle-wrap">
-      <div class="surveillance-mode-tabs" role="tablist">
-        <button type="button" class="mode-tab-btn active" id="tabModeLiveCam" role="tab" aria-selected="true">
-          <i class="fas fa-video"></i> Live Camera Stream
-        </button>
-        <button type="button" class="mode-tab-btn" id="tabModeFileUpload" role="tab" aria-selected="false">
-          <i class="fas fa-cloud-arrow-up"></i> Upload Photographic File
-        </button>
-      </div>
-    </div>
+    <!-- 2-Column Classic Workstation Layout -->
+    <div class="workstation-grid">
 
-    <!-- ======================================================== -->
-    <!-- MODE 1: LIVE FIELD CAMERA STREAM VIEWPORT                -->
-    <!-- ======================================================== -->
-    <div class="camera-stream-wrapper active" id="cameraViewportContainer">
-      <div class="camera-viewport-box">
-        <video id="cameraVideoFeed" class="camera-video-feed" autoplay playsinline muted></video>
-        <canvas id="cameraCaptureCanvas" style="display:none;"></canvas>
+      <!-- LEFT COLUMN: Primary Optical Capture / Upload Canvas -->
+      <section class="workstation-main" aria-label="Capture workspace">
 
-        <!-- Standby Backdrop -->
-        <div class="camera-standby-backdrop" id="cameraStandbyBackdrop">
-          <div class="standby-center-info">
-            <div class="standby-icon-hub">
-              <div class="standby-pulse-ring"></div>
-              <div class="standby-icon-box">
-                <i class="fas fa-video"></i>
+        <!-- ======================================================== -->
+        <!-- MODE 1: LIVE FIELD CAMERA STREAM VIEWPORT                -->
+        <!-- ======================================================== -->
+        <div class="camera-stream-wrapper active" id="cameraViewportContainer">
+          <div class="instrument-frame">
+            <div class="camera-viewport-box">
+              <video id="cameraVideoFeed" class="camera-video-feed" autoplay playsinline muted></video>
+              <canvas id="cameraCaptureCanvas" style="display:none;"></canvas>
+
+              <!-- Standby Backdrop: Classic Oceanographic Optical Rangefinder -->
+              <div class="camera-standby-backdrop" id="cameraStandbyBackdrop">
+                <div class="scope-grid-layer" aria-hidden="true"></div>
+                <div class="scope-scan-beam" aria-hidden="true"></div>
+                <div class="scope-wave-horizon" aria-hidden="true">
+                  <svg viewBox="0 0 1200 120" preserveAspectRatio="none">
+                    <path class="wave-line-primary" d="M0,62 C180,32 320,92 520,60 C720,28 920,88 1200,54" />
+                    <path class="wave-line-secondary" d="M0,78 C220,98 400,44 640,74 C880,104 1040,56 1200,72" />
+                  </svg>
+                </div>
+
+                <div class="standby-center-info">
+                  <div class="standby-lens-assembly">
+                    <div class="lens-outer-ring"></div>
+                    <div class="lens-degree-ring"></div>
+                    <div class="standby-pulse-ring"></div>
+                    <div class="standby-icon-box">
+                      <i class="fas fa-video"></i>
+                    </div>
+                  </div>
+                  <div class="standby-kicker">STATION OPTICS &bull; CALIBRATED</div>
+                  <div class="standby-text-title">Optical Sensor Ready</div>
+                  <div class="standby-text-sub">Align the river horizon with the calibrated waterline datum</div>
+                </div>
+              </div>
+
+              <!-- Classic Precision Survey HUD -->
+              <div class="camera-hud-overlay">
+                <div class="pro-hud-top-bar">
+                  <span class="pro-hud-rec-badge">
+                    <span class="pro-rec-lamp"></span> LIVE FEED
+                  </span>
+                  <span class="pro-hud-scope-tag">HYDROLOGICAL RANGEFINDER &bull; CH-01</span>
+                  <span class="pro-hud-metric-pill" id="hudCameraResolution">1080p &bull; 30 FPS</span>
+                </div>
+
+                <!-- Left & Right Hydrometric Elevation Rulers -->
+                <div class="scope-ruler scope-ruler-left" aria-hidden="true">
+                  <span></span><span class="major"></span><span></span><span></span><span class="major"></span><span></span><span></span><span class="major"></span><span></span>
+                </div>
+                <div class="scope-ruler scope-ruler-right" aria-hidden="true">
+                  <span></span><span class="major"></span><span></span><span></span><span class="major"></span><span></span><span></span><span class="major"></span><span></span>
+                </div>
+
+                <div class="pro-viewfinder-frame">
+                  <div class="corner-bracket corner-tl"></div>
+                  <div class="corner-bracket corner-tr"></div>
+                  <div class="corner-bracket corner-bl"></div>
+                  <div class="corner-bracket corner-br"></div>
+
+                  <div class="pro-water-level-datum">
+                    <span class="datum-tick"></span>
+                    <div class="level-hairline"></div>
+                    <div class="level-circle"></div>
+                    <div class="level-hairline"></div>
+                    <span class="datum-tick"></span>
+                  </div>
+                </div>
+
+                <div class="pro-hud-bottom-bar">
+                  <span class="hud-foot-tag"><i class="fas fa-crosshairs"></i> HORIZON DATUM LOCK</span>
+                  <span class="hud-foot-tag">OPTICAL GRID &bull; 16:10</span>
+                </div>
+              </div>
+
+              <!-- Shutter Flash -->
+              <div class="shutter-flash-overlay" id="cameraShutterFlash"></div>
+            </div>
+
+            <!-- Integrated Instrument Control Deck -->
+            <div class="pro-camera-controls-bar">
+              <div class="console-left-info">
+                <span class="sensor-pulse-beacon"></span>
+                <span>Sensor Armed</span>
+              </div>
+
+              <div class="console-center-actions">
+                <button type="button" class="btn-pro-cam-switch" id="btnToggleFacingMode" title="Switch Camera Lens" aria-label="Switch Camera Lens">
+                  <i class="fas fa-camera-rotate"></i>
+                </button>
+                <button type="button" class="btn-pro-shutter-capture" id="btnCaptureCamera">
+                  <i class="fas fa-camera"></i>
+                  <span>Capture &amp; Analyse</span>
+                </button>
+              </div>
+
+              <div class="console-right-status">
+                <span class="status-shield-badge">
+                  <i class="fas fa-check-circle"></i> Real-Time Optics
+                </span>
               </div>
             </div>
-            <div class="standby-text-title">OPTICAL SENSOR READY</div>
-            <div class="standby-text-sub">Field camera stream active &bull; Position waterline in frame</div>
           </div>
         </div>
 
-        <!-- Viewfinder HUD -->
-        <div class="camera-hud-overlay">
-          <div class="pro-hud-top-bar">
-            <span class="pro-hud-rec-badge">
-              <span class="pro-rec-lamp"></span> LIVE STREAM
-            </span>
-            <span class="pro-hud-metric-pill" id="hudCameraResolution">1080p &bull; 30 FPS</span>
-          </div>
+        <!-- ======================================================== -->
+        <!-- MODE 2: PHOTOGRAPHIC SENSOR FILE UPLOAD                 -->
+        <!-- ======================================================== -->
+        <div id="fileUploadContainer" style="display:none;">
+          <div class="upload-ledger-card">
+            <div class="pro-dropzone-container" id="uploadDropzone">
+              <input type="file" id="riverFileInput" accept="image/jpeg,image/png,image/jpg" style="display:none;">
 
-          <div class="pro-viewfinder-frame">
-            <div class="corner-bracket corner-tl"></div>
-            <div class="corner-bracket corner-tr"></div>
-            <div class="corner-bracket corner-bl"></div>
-            <div class="corner-bracket corner-br"></div>
-            
-            <div class="pro-water-level-datum">
-              <div class="level-hairline"></div>
-              <div class="level-circle"></div>
-              <div class="level-hairline"></div>
+              <div class="pro-dropzone-icon-hub">
+                <div class="pro-icon-circle">
+                  <i class="fas fa-cloud-arrow-up"></i>
+                </div>
+              </div>
+
+              <div class="pro-dropzone-content">
+                <h3 class="pro-dropzone-title">Submit a River or Dam Photograph</h3>
+                <p class="pro-dropzone-subtitle">
+                  Drag and drop a verified field camera photo here, or browse from your device.
+                </p>
+
+                <div class="pro-dropzone-cta-row">
+                  <button type="button" class="btn-pro-browse">
+                    <i class="fas fa-folder-open"></i> Choose Image File
+                  </button>
+                  <span class="pro-dropzone-or">JPG, JPEG, PNG &bull; up to 16 MB</span>
+                </div>
+              </div>
             </div>
           </div>
         </div>
 
-        <!-- Shutter Flash -->
-        <div class="shutter-flash-overlay" id="cameraShutterFlash"></div>
-      </div>
-
-      <!-- Camera Controls Bar -->
-      <div class="pro-camera-controls-bar">
-        <div class="console-left-info">
-          <span class="sensor-pulse-beacon"></span>
-          <span>Sensor Armed</span>
-        </div>
-
-        <div class="console-center-actions">
-          <button type="button" class="btn-pro-cam-switch" id="btnToggleFacingMode" title="Switch Camera Lens">
-            <i class="fas fa-camera-rotate"></i>
-          </button>
-          <button type="button" class="btn-pro-shutter-capture" id="btnCaptureCamera">
-            <i class="fas fa-camera"></i>
-            <span>Capture &amp; Analyse Now</span>
-          </button>
-        </div>
-
-        <div class="console-right-status">
-          <span class="status-shield-badge">
-            <i class="fas fa-shield-alt"></i> Real-Time Sensor
-          </span>
-        </div>
-      </div>
-
-      <!-- Feature Specification Chips -->
-      <div class="camera-spec-chips-row">
-        <div class="pro-spec-chip">
-          <i class="fas fa-video text-accent"></i>
-          <span>1080p Video Stream</span>
-        </div>
-        <div class="pro-spec-chip">
-          <i class="fas fa-shield-alt text-safe"></i>
-          <span>Anti-Comic Validated</span>
-        </div>
-        <div class="pro-spec-chip">
-          <i class="fas fa-ruler-combined text-accent"></i>
-          <span>Waterline Auto-Alignment</span>
-        </div>
-      </div>
-    </div>
-
-    <!-- ======================================================== -->
-    <!-- MODE 2: PHOTOGRAPHIC SENSOR FILE UPLOAD                 -->
-    <!-- ======================================================== -->
-    <div id="fileUploadContainer" style="display:none;">
-      <div class="pro-dropzone-container" id="uploadDropzone">
-        <input type="file" id="riverFileInput" accept="image/jpeg,image/png,image/jpg" style="display:none;">
-        
-        <div class="pro-dropzone-icon-hub">
-          <div class="pro-icon-circle">
-            <i class="fas fa-cloud-arrow-up"></i>
-          </div>
-        </div>
-
-        <div class="pro-dropzone-content">
-          <h3 class="pro-dropzone-title">Select or drop river photograph</h3>
-          <p class="pro-dropzone-subtitle">
-            Upload verified field photography, dam surveillance stills, or aerial drone survey imagery.
-          </p>
-
-          <div class="pro-dropzone-cta-row">
-            <button type="button" class="btn-pro-browse">
-              <i class="fas fa-folder-open"></i> Browse Files from Device
-            </button>
-            <span class="pro-dropzone-or">or drag &amp; drop file anywhere here</span>
-          </div>
-
-          <div class="pro-dropzone-spec-grid">
-            <div class="pro-spec-chip">
-              <i class="fas fa-image text-accent"></i>
-              <span>JPG, PNG, JPEG &bull; Max 16MB</span>
-            </div>
-            <div class="pro-spec-chip">
-              <i class="fas fa-shield-alt text-safe"></i>
-              <span>Anti-Comic &bull; Live Sensor Validated</span>
-            </div>
-            <div class="pro-spec-chip">
-              <i class="fas fa-ruler-combined text-accent"></i>
-              <span>Metric Waterline Calibration</span>
-            </div>
-          </div>
-        </div>
-      </div>
-
-      <!-- Quick Evaluation Benchmark Strip -->
-      <div class="benchmark-strip">
-        <div class="benchmark-strip-head">
-          <span><i class="fas fa-flask text-accent"></i> Pre-loaded Hydrological Benchmark Imagery</span>
-          <span class="mono text-faint">Instant one-click evaluation</span>
-        </div>
-        <div class="benchmark-pills">
-          <button type="button" class="benchmark-pill" id="sample-safe" title="Load Normal River (1.71m)">
-            <span class="pill-dot safe"></span>
-            <span>Normal Water (1.71m)</span>
-            <span class="badge badge-safe" style="padding:1px 6px; font-size:10px;">Safe</span>
-          </button>
-          <button type="button" class="benchmark-pill" id="sample-watch" title="Load Watch Advisory River (2.49m)">
-            <span class="pill-dot watch"></span>
-            <span>Watch Advisory (2.49m)</span>
-            <span class="badge badge-watch" style="padding:1px 6px; font-size:10px;">Watch</span>
-          </button>
-          <button type="button" class="benchmark-pill" id="sample-warning" title="Load Warning Surge River (3.78m)">
-            <span class="pill-dot warning"></span>
-            <span>Warning Surge (3.78m)</span>
-            <span class="badge badge-warning" style="padding:1px 6px; font-size:10px;">Warning</span>
-          </button>
-          <button type="button" class="benchmark-pill" id="sample-emergency" title="Load Flood Emergency River (5.10m)">
-            <span class="pill-dot emergency"></span>
-            <span>Flood Emergency (5.10m)</span>
-            <span class="badge badge-emergency" style="padding:1px 6px; font-size:10px;">Emergency</span>
-          </button>
-          <button type="button" class="benchmark-pill" id="sample-uncalibrated" title="Load Raw Uncalibrated River Scene">
-            <span class="pill-dot uncalib"></span>
-            <span>Uncalibrated Scene (No Gauge)</span>
-            <span class="badge" style="padding:1px 6px; font-size:10px;">Raw Scene</span>
-          </button>
-        </div>
-      </div>
-    </div>
-
-    <!-- ======================================================== -->
-    <!-- PREVIEW & LIVE INTEGRITY DIAGNOSTICS CARD                -->
-    <!-- ======================================================== -->
-    <div class="card mt-6" id="previewCard" style="display:none; padding:var(--space-6);">
-      <div class="preview-grid">
-        
-        <!-- Image Preview Frame -->
-        <div style="position:relative; border-radius:var(--radius-md); overflow:hidden; background:#0B1220; box-shadow:var(--shadow-sm);">
-          <img id="previewImg" src="" alt="Selected River Image Preview" style="width:100%; height:260px; object-fit:cover; display:block;">
-          <div style="position:absolute; bottom:8px; left:8px; padding:4px 8px; border-radius:var(--radius-xs); background:rgba(0,0,0,0.7); backdrop-filter:blur(6px); color:#FFFFFF; font-family:var(--font-mono); font-size:11px;">
-            <span id="previewDimensionsBadge">--</span>
-          </div>
-        </div>
-
-        <!-- Technical Telemetry & Verification Status -->
-        <div>
-          <div class="row-between mb-2">
-            <span class="eyebrow" style="margin-bottom:0;">
-              IMAGE VERIFICATION TELEMETRY
-            </span>
+        <!-- ======================================================== -->
+        <!-- PREVIEW & LIVE INTEGRITY DIAGNOSTICS CARD                -->
+        <!-- ======================================================== -->
+        <div class="preview-panel mt-6" id="previewCard" style="display:none;">
+          <div class="preview-panel-head">
+            <span class="panel-kicker">Image Verification &amp; Telemetry</span>
             <span id="valFileSize" class="mono text-xs text-muted">--</span>
           </div>
 
-          <h3 id="valFileName" class="text-md text-strong mb-2 truncate">
-            river_sample.jpg
-          </h3>
-
-          <!-- Anti-Comic & Live Image Diagnostic Banner -->
-          <div id="imageIntegrityBanner" class="image-integrity-banner safe-photo">
-            <div id="integrityIcon" style="font-size:18px; flex-shrink:0;">
-              <i class="fas fa-check-circle"></i>
-            </div>
-            <div>
-              <div id="integrityTitle" style="font-weight:600; font-size:var(--text-sm);">
-                OPTICAL SENSOR PHOTOGRAPH CONFIRMED
+          <div class="preview-grid">
+            <!-- Image Preview Frame -->
+            <div class="preview-media-box">
+              <img id="previewImg" src="" alt="Selected River Image Preview">
+              <div class="preview-dim-badge">
+                <span id="previewDimensionsBadge">--</span>
               </div>
-              <div id="integrityDescription" style="font-size:var(--text-xs); opacity:0.9; margin-top:2px;">
-                Natural photon noise and chromatic gradations verified. Ready for hydrological edge segmentation.
+            </div>
+
+            <!-- Technical Telemetry & Verification Status -->
+            <div class="preview-details">
+              <h3 id="valFileName" class="preview-filename truncate">
+                river_sample.jpg
+              </h3>
+
+              <!-- Live Image Diagnostic Banner -->
+              <div id="imageIntegrityBanner" class="image-integrity-banner safe-photo">
+                <div id="integrityIcon" class="integrity-icon-wrap">
+                  <i class="fas fa-check-circle"></i>
+                </div>
+                <div>
+                  <div id="integrityTitle" class="integrity-title">
+                    Optical Sensor Photograph Confirmed
+                  </div>
+                  <div id="integrityDescription" class="integrity-desc">
+                    Natural sensor texture and river colour profile verified. Ready for waterline extraction.
+                  </div>
+                </div>
+              </div>
+
+              <!-- Action Buttons -->
+              <div class="preview-actions-row">
+                <button type="button" class="btn btn-primary" id="btnAnalyse">
+                  <i class="fas fa-bolt"></i> Run Waterline Analysis
+                </button>
+                <button type="button" class="btn btn-secondary" id="btnReset">
+                  <i class="fas fa-rotate-left"></i> Reset
+                </button>
               </div>
             </div>
           </div>
+        </div>
 
-          <!-- Action Buttons -->
-          <div class="row mt-4" style="gap:var(--space-3);">
-            <button type="button" class="btn btn-primary" id="btnAnalyse">
-              <i class="fas fa-bolt"></i> Run AI Waterline Extraction
+      </section>
+
+      <!-- RIGHT COLUMN: Classic Reference Rail -->
+      <aside class="workstation-rail" aria-label="Benchmarks and inspection protocol">
+
+        <!-- Toggle Button for Reference Benchmarks (Hidden by default) -->
+        <button type="button" class="btn-toggle-benchmarks" id="btnToggleBenchmarks" aria-expanded="false" aria-controls="referenceBenchmarksCard">
+          <span class="btn-bench-left">
+            <i class="fas fa-flask"></i>
+            <span>Reference Benchmarks</span>
+          </span>
+          <span class="btn-bench-right">
+            <span class="rail-count-tag">5 Scenes</span>
+            <i class="fas fa-chevron-down btn-bench-chevron" id="benchmarksChevron"></i>
+          </span>
+        </button>
+
+        <!-- Benchmark Presets Ledger (Hidden until button clicked) -->
+        <div class="rail-card benchmarks-collapsible" id="referenceBenchmarksCard" hidden>
+          <div class="rail-card-head">
+            <div>
+              <h2 class="rail-card-title">Reference Benchmarks</h2>
+              <p class="rail-card-sub">One-click hydrological test scenes</p>
+            </div>
+            <span class="rail-count-tag">5 Scenes</span>
+          </div>
+
+          <div class="benchmark-ledger">
+            <button type="button" class="benchmark-row" id="sample-safe" title="Load Normal River (1.71m)">
+              <span class="bench-indicator safe"></span>
+              <span class="bench-info">
+                <span class="bench-name">Normal Water</span>
+                <span class="bench-meta">Baseline safe flow</span>
+              </span>
+              <span class="bench-reading">1.71 m</span>
+              <span class="badge badge-safe">Safe</span>
             </button>
-            <button type="button" class="btn btn-secondary" id="btnReset">
-              <i class="fas fa-undo"></i> Reset
+
+            <button type="button" class="benchmark-row" id="sample-watch" title="Load Watch Advisory River (2.49m)">
+              <span class="bench-indicator watch"></span>
+              <span class="bench-info">
+                <span class="bench-name">Watch Advisory</span>
+                <span class="bench-meta">Elevated river level</span>
+              </span>
+              <span class="bench-reading">2.49 m</span>
+              <span class="badge badge-watch">Watch</span>
+            </button>
+
+            <button type="button" class="benchmark-row" id="sample-warning" title="Load Warning Surge River (3.78m)">
+              <span class="bench-indicator warning"></span>
+              <span class="bench-info">
+                <span class="bench-name">Warning Surge</span>
+                <span class="bench-meta">High hazard threshold</span>
+              </span>
+              <span class="bench-reading">3.78 m</span>
+              <span class="badge badge-warning">Warning</span>
+            </button>
+
+            <button type="button" class="benchmark-row" id="sample-emergency" title="Load Flood Emergency River (5.10m)">
+              <span class="bench-indicator emergency"></span>
+              <span class="bench-info">
+                <span class="bench-name">Flood Emergency</span>
+                <span class="bench-meta">Critical overflow stage</span>
+              </span>
+              <span class="bench-reading">5.10 m</span>
+              <span class="badge badge-emergency">Critical</span>
+            </button>
+
+            <button type="button" class="benchmark-row" id="sample-uncalibrated" title="Load Raw Uncalibrated River Scene">
+              <span class="bench-indicator uncalib"></span>
+              <span class="bench-info">
+                <span class="bench-name">Uncalibrated Scene</span>
+                <span class="bench-meta">No physical staff gauge</span>
+              </span>
+              <span class="bench-reading">Raw</span>
+              <span class="badge badge-neutral">Gauge Req</span>
             </button>
           </div>
         </div>
 
-      </div>
+        <!-- Classic Inspection Protocol Card -->
+        <div class="rail-card">
+          <div class="rail-card-head">
+            <div>
+              <h2 class="rail-card-title">Inspection Protocol</h2>
+              <p class="rail-card-sub">Automated pre-analysis checks</p>
+            </div>
+          </div>
+
+          <ul class="protocol-list">
+            <li class="protocol-item">
+              <span class="protocol-num">01</span>
+              <div>
+                <strong>Real Photograph Verification</strong>
+                <span>Blocks AI-generated imagery, posters, cartoons, and non-water scenes.</span>
+              </div>
+            </li>
+            <li class="protocol-item">
+              <span class="protocol-num">02</span>
+              <div>
+                <strong>OpenCV Water Segmentation</strong>
+                <span>Isolates calm, rippled, and silt-heavy river surfaces accurately.</span>
+              </div>
+            </li>
+            <li class="protocol-item">
+              <span class="protocol-num">03</span>
+              <div>
+                <strong>Metric Gauge Calibration</strong>
+                <span>Computes real-world depth via NumPy only when a gauge is visible.</span>
+              </div>
+            </li>
+          </ul>
+        </div>
+
+      </aside>
     </div>
 
   </main>
@@ -281,24 +366,43 @@
   <!-- Multi-Step Processing Animation Modal -->
   <div class="modal-overlay" id="analysisProgressModal">
     <div class="modal" style="text-align:center;">
-      <div style="font-size:36px; color:var(--accent); margin-bottom:var(--space-4);">
+      <div style="font-size:34px; color:var(--accent); margin-bottom:var(--space-4);">
         <i class="fas fa-circle-notch fa-spin"></i>
       </div>
       <h3 class="modal-title" style="margin-bottom:var(--space-3);">
-        Analysing River Scene...
+        Analysing River Scene
       </h3>
-      
+
       <div style="width:100%; height:6px; background:var(--surface-2); border-radius:3px; overflow:hidden; margin-bottom:var(--space-4);">
         <div id="analysisProgressBar" style="width:15%; height:100%; background:var(--accent); transition:width 0.3s ease;"></div>
       </div>
 
       <div id="progressStatusText" class="mono text-xs text-accent">
-        Processing frame &bull; Checking waterline gradient...
+        Processing frame &bull; Extracting waterline gradient...
       </div>
     </div>
   </div>
 
   <script src="js/app.js"></script>
   <script src="js/upload.js"></script>
+  <script>
+    (function () {
+      const btn = document.getElementById('btnToggleBenchmarks');
+      const card = document.getElementById('referenceBenchmarksCard');
+      if (!btn || !card) return;
+      btn.addEventListener('click', () => {
+        const isHidden = card.hasAttribute('hidden');
+        if (isHidden) {
+          card.removeAttribute('hidden');
+          btn.setAttribute('aria-expanded', 'true');
+          btn.classList.add('open');
+        } else {
+          card.setAttribute('hidden', '');
+          btn.setAttribute('aria-expanded', 'false');
+          btn.classList.remove('open');
+        }
+      });
+    })();
+  </script>
 </body>
 </html>

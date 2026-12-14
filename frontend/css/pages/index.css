@@ -17,20 +17,22 @@
 }
 
 .hero-title {
-  font-size: clamp(26px, 4.5vw, 44px);
-  font-weight: 700;
-  line-height: 1.18;
-  letter-spacing: -0.03em;
+  font-family: var(--font-display);
+  font-size: clamp(28px, 4.6vw, 48px);
+  font-weight: 800;
+  line-height: 1.12;
+  letter-spacing: -0.035em;
   color: var(--text);
   margin-bottom: var(--space-4);
+  text-wrap: balance;
 }
 
 .hero-subtitle {
   font-size: var(--text-md);
   color: var(--text-2);
-  line-height: 1.6;
+  line-height: 1.65;
   margin-bottom: var(--space-6);
-  max-width: 520px;
+  max-width: 56ch;
 }
 
 .hero-metrics {
@@ -50,8 +52,10 @@
 }
 
 .hero-metric-val {
+  font-family: var(--font-display);
   font-size: var(--text-2xl);
   font-weight: 700;
+  letter-spacing: -0.025em;
   color: var(--text);
   line-height: 1.1;
   font-variant-numeric: tabular-nums;
@@ -79,6 +83,10 @@
   height: 100%;
   object-fit: cover;
   display: block;
+  transition: transform 600ms var(--ease-out);
+}
+.hero-visual-frame:hover .hero-visual-img {
+  transform: scale(1.025);
 }
 
 /* Annotated Waterline Datum */
@@ -128,9 +136,11 @@
 }
 
 .hero-card-num {
+  font-family: var(--font-mono);
   font-size: 32px;
-  font-weight: 700;
+  font-weight: 600;
   line-height: 1;
+  letter-spacing: -0.03em;
   color: #F8FAFC;
   font-variant-numeric: tabular-nums;
 }
@@ -265,29 +275,39 @@
   background: var(--surface);
   border: 1px solid var(--border);
   border-radius: var(--radius-xl);
+  box-shadow: var(--shadow-sm);
   text-decoration: none;
   color: inherit;
-  transition: transform var(--duration-fast), border-color var(--duration-fast), box-shadow var(--duration-fast);
+  transition: transform var(--duration) var(--ease-out), border-color var(--duration) var(--ease-out), box-shadow var(--duration) var(--ease-out);
 }
 .module-card:hover {
-  transform: translateY(-3px);
+  transform: translateY(-4px);
   border-color: var(--accent);
   box-shadow: var(--shadow-md);
 }
 .module-icon {
-  width: 44px;
-  height: 44px;
-  border-radius: var(--radius-md);
-  background: var(--accent-soft);
+  width: 46px;
+  height: 46px;
+  border-radius: 12px;
+  background: linear-gradient(135deg, #E0F2FE 0%, #BAE6FD 100%);
   color: var(--accent-text);
   display: grid;
   place-items: center;
   font-size: 18px;
   margin-bottom: var(--space-4);
+  transition: transform var(--duration) var(--ease-out);
+}
+[data-theme="dark"] .module-icon {
+  background: linear-gradient(135deg, rgba(14, 165, 233, 0.22) 0%, rgba(2, 132, 199, 0.12) 100%);
+}
+.module-card:hover .module-icon {
+  transform: scale(1.06);
 }
 .module-title {
+  font-family: var(--font-display);
   font-size: var(--text-lg);
-  font-weight: 600;
+  font-weight: 700;
+  letter-spacing: -0.02em;
   color: var(--text);
   margin-bottom: 6px;
   display: flex;
@@ -297,8 +317,9 @@
 .module-desc {
   font-size: var(--text-sm);
   color: var(--text-3);
-  line-height: 1.5;
+  line-height: 1.55;
   margin-bottom: var(--space-4);
+  flex: 1;
 }
 .module-link {
   margin-top: auto;

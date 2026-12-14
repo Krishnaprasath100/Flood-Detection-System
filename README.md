@@ -40,14 +40,13 @@ Flooding is among the most catastrophic and economically devastating climate-ind
 
 ## 3. Technology Stack
 
-- **Backend Runtime & REST APIs**: Python 3.12 + Flask 3.1, Flask-CORS, Werkzeug.
-- **Image Processing Engine**: OpenCV 5.1 (Headless) + NumPy + Pillow.
-- **Water Body & Flood Segmentation**: YOLO11 Segmentation (`yolo11n-seg` via Ultralytics).
-- **Flood Prediction & Modeling**: Scikit-Learn (Polynomial Ridge Regression Pipeline).
-- **Mathematical & Time-Series Analysis**: SciPy (statistical dispersion, t-distribution, linregress) + Pandas (DataFrames, rolling trends, delta metrics).
+- **Deep Learning (DL)**: PyTorch 2.15 + Ultralytics **YOLO11-Seg** (`yolo11n-seg.pt`) + **U-Net** (`segmentation-models-pytorch`) + custom **WaterFeatureCNN** for neural water segmentation and feature extraction.
+- **Machine Learning (ML)**: **Scikit-learn** — `RandomForestClassifier` (80-tree flood severity risk classifier with class probabilities) + `Polynomial Ridge Regression Pipeline` (`+3h`, `+6h`, `+12h`, `+24h` flood forecasting).
+- **Computer Vision & Measurements**: **OpenCV** + **NumPy** — Multi-spectral rippled-water detection, waterline extraction, metric gauge calibration, and AI/non-water image rejection.
+- **Historical Data Analysis**: **Pandas** + **SciPy** — Time-series DataFrames, rolling averages, IQR statistics, and Student's $t$ confidence intervals.
+- **Backend & Application Engine**: Python 3.12 + **Flask** — REST APIs, authentication, SMTP alert dispatch, and full-stack serving.
 - **Database & Persistence**: SQLite3 (`backend/database/riverguard.db`).
-- **Frontend Architecture**: HTML5 semantic markup, Modern JavaScript (ES6+), Vanilla CSS with responsive glassmorphism design tokens, Chart.js, FontAwesome 6.5.
-- **Typography**: Plus Jakarta Sans, Inter, JetBrains Mono.
+- **Frontend Architecture**: HTML5, Modern JavaScript (ES6+), Vanilla CSS (`Outfit` + `DM Sans` + `IBM Plex Mono`), Chart.js, FontAwesome 6.5.
 
 ---
 

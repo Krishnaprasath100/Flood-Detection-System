@@ -145,10 +145,13 @@ def run_tests():
     # 8. Test Image Analysis Pipeline with Verified Sample 1 (SAFE / Normal Water)
     sample_safe_path = Path(Config.UPLOAD_FOLDER) / 'sample_river_normal_safe.jpg'
     if sample_safe_path.exists():
+        uploads_before = len([p for p in Path(Config.UPLOAD_FOLDER).iterdir() if p.is_file() and not p.name.startswith('.')])
         with open(sample_safe_path, 'rb') as f:
             res = client.post('/api/analyze-image', data={'image': (f, 'test_sample_safe.jpg')}, content_type='multipart/form-data')
+        uploads_after = len([p for p in Path(Config.UPLOAD_FOLDER).iterdir() if p.is_file() and not p.name.startswith('.')])
         data = res.get_json()
         assert_test("Analyze Safe River Image (HTTP 201)", res.status_code == 201 and data.get('success') is True)
+        assert_test("Repeated Image Not Duplicated in Uploads", uploads_after == uploads_before and data.get('data', {}).get('is_duplicate_upload') is True)
         analysis = data.get('data', {})
         assert_test("Safe Risk Classification is SAFE", analysis.get('risk_level') == 'SAFE')
         assert_test("Safe Status Color is Strictly #16A34A (Green)", analysis.get('status_color') == '#16A34A')
@@ -185,7 +188,14 @@ def run_tests():
     _, buf = cv2.imencode('.jpg', non_water)
     non_water_bytes = io.BytesIO(buf.tobytes())
     res = client.post('/api/analyze-image', data={'image': (non_water_bytes, 'document_sample.jpg')}, content_type='multipart/form-data')
-    assert_test("Reject Non-River Image (HTTP 422)", res.status_code == 422 and "NON-RIVER" in res.get_json().get('message', ''))
+    assert_test("Reject Non-River Image (HTTP 422)", res.status_code == 422 and ("NON-RIVER" in res.get_json().get('message', '') or "SYNTHETIC" in res.get_json().get('message', '')))
+
+    # 12. Test AI-Generated Image Rejection Gate
+    if sample_safe_path.exists():
+        # Inject C2PA / trainedAlgorithmicMedia provenance marker into a copy
+        ai_bytes = sample_safe_path.read_bytes() + b"\x00trainedAlgorithmicMedia\x00Made with Google AI"
+        res = client.post('/api/analyze-image', data={'image': (io.BytesIO(ai_bytes), 'Gemini_Generated_Image_river.jpg')}, content_type='multipart/form-data')
+        assert_test("Reject AI-Generated Image (HTTP 422)", res.status_code == 422 and "AI-GENERATED" in res.get_json().get('message', ''))
 
     print("============================================================")
     print(f" TEST SUITE SUMMARY: {passed} / {total} TESTS PASSED")

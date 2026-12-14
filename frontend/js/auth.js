@@ -502,9 +502,9 @@ function renderClearanceDossier(user) {
           <span>${isVerified ? 'FULL OPERATIONAL ACCESS GRANTED' : 'VIEW-ONLY ACCESS &bull; AWAITING ADMINISTRATOR APPROVAL'}</span>
         </div>
         <div class="clearance-notice-body">
-          ${isVerified 
-            ? 'Your operator profile has been verified by Station Administration. You have unrestricted access to Live monitor, Analysis results, Active alerts, and Analytics.' 
-            : 'Your account is currently in <strong>View-Only mode</strong> awaiting Administrator approval. The core operational modules — <strong>1. Live monitor, 2. Analysis results, 3. Active alerts, and 4. Analytics</strong> — are locked until Station Administration grants access.'}
+          ${isVerified
+      ? 'Your operator profile has been verified by Station Administration. You have unrestricted access to Live monitor, Analysis results, Active alerts, and Analytics.'
+      : 'Your account is currently in <strong>View-Only mode</strong> awaiting Administrator approval. The core operational modules — <strong>1. Live monitor, 2. Analysis results, 3. Active alerts, and 4. Analytics</strong> — are locked until Station Administration grants access.'}
         </div>
       </div>
 
@@ -547,13 +547,40 @@ function renderClearanceDossier(user) {
         </div>
       ` : `
         <div style="margin-top:24px; display:flex; justify-content:flex-end;">
-          <button type="button" onclick="showToast('Your clearance request has been forwarded to Station Administration.', 'info')" class="btn btn-secondary" style="display:inline-flex; align-items:center; gap:8px;">
-            <i class="fas fa-paper-plane text-accent"></i> Request Priority Clearance
+          <button type="button" id="btnRequestClearance" onclick="requestPriorityClearance(this)" class="btn btn-secondary" style="display:inline-flex; align-items:center; gap:8px;">
+            <i class="fas fa-paper-plane text-accent"></i> Request Mail
           </button>
         </div>
       `}
     </div>
   `;
+}
+
+async function requestPriorityClearance(btn) {
+  if (!btn || btn.disabled) return;
+  const origHtml = btn.innerHTML;
+  btn.disabled = true;
+  btn.innerHTML = '<span class="spinner"></span> Sending Request...';
+
+  try {
+    const res = await fetch(`${API_BASE}/api/auth/request-clearance`, {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json' }
+    });
+    const data = await res.json();
+    if (res.ok && data.success) {
+      btn.innerHTML = '<i class="fas fa-check-circle text-safe"></i> Request Sent to Admin';
+      showToast(data.message || 'Your priority clearance request has been sent to Admin.', 'success');
+    } else {
+      btn.disabled = false;
+      btn.innerHTML = origHtml;
+      showToast(data.message || 'Could not send clearance request. Please try again.', 'danger');
+    }
+  } catch (err) {
+    btn.disabled = false;
+    btn.innerHTML = origHtml;
+    showToast('Network error while sending clearance request.', 'danger');
+  }
 }
 
 /* ------------------------------------------------------------------ ROSTER SEARCH & FILTERS */
@@ -617,7 +644,7 @@ function renderFilteredRoster() {
     const isVerified = Boolean(u.is_verified);
     const isPrimaryAdmin = u.email === 'krishnaprasath720@gmail.com' || u.is_primary_admin;
 
-    const statusPill = isVerified 
+    const statusPill = isVerified
       ? `<span class="ref-status-pill active">Active</span>`
       : `<span class="ref-status-pill pending">Pending</span>`;
 

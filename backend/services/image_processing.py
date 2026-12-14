@@ -7,7 +7,8 @@ from pathlib import Path
 from backend.config import Config
 from backend.services.water_level import detect_reference_marker, calculate_water_level
 from backend.services.flood_detection import classify_flood_risk
-from backend.services.yolo_water_detection import segment_water_yolo11
+from backend.services.dl_water_engine import run_dl_water_segmentation
+from backend.services.ml_flood_classifier import predict_flood_risk_ml
 
 def hex_to_bgr(hex_str):
     hex_str = hex_str.lstrip('#')
@@ -142,6 +143,94 @@ def preprocess_image(img_bgr, max_width=1280):
         'height': resized.shape[0]
     }
 
+def detect_ai_or_synthetic_image(file_path, img_bgr, prep_data):
+    """
+    Strictly detects and rejects AI-generated images (Gemini, ChatGPT/DALL-E,
+    Midjourney, Stable Diffusion, Firefly, Flux, etc.) and synthetic graphic/poster
+    designs (Canva, cartoons, vector art) using binary provenance inspection and
+    OpenCV + NumPy visual forensics.
+
+    Returns: (is_ai_or_synthetic: bool, reason: str, details: dict)
+    """
+    p = Path(file_path)
+    fname_lower = p.name.lower()
+
+    # 1. Binary provenance & metadata signature scan (C2PA, JUMBF, IPTC, XMP, PNG text chunks)
+    ai_binary_markers = [
+        (b'trainedalgorithmicmedia', 'IPTC/C2PA AI-Generated Media'),
+        (b'compositewithtrainedalgorithmicmedia', 'IPTC/C2PA AI-Composite Media'),
+        (b'made with google ai', 'Google AI / Gemini'),
+        (b'c2pa', 'C2PA AI Content Credentials'),
+        (b'jumbf', 'JUMBF AI Content Credentials'),
+        (b'openai', 'OpenAI / ChatGPT Image Generator'),
+        (b'chatgpt', 'ChatGPT Image Generator'),
+        (b'dall-e', 'DALL-E AI Generator'),
+        (b'midjourney', 'Midjourney AI Generator'),
+        (b'stable diffusion', 'Stable Diffusion AI Generator'),
+        (b'comfyui', 'ComfyUI AI Generator'),
+        (b'automatic1111', 'Automatic1111 AI Generator'),
+        (b'adobe firefly', 'Adobe Firefly AI Generator'),
+        (b'leonardo.ai', 'Leonardo AI Generator'),
+        (b'ideogram', 'Ideogram AI Generator'),
+        (b'bing image creator', 'Bing AI Image Creator'),
+        (b'canva', 'Canva Synthetic Graphic'),
+        (b'adobe illustrator', 'Vector Illustration Software'),
+    ]
+
+    try:
+        raw_bytes = p.read_bytes().lower()
+        for marker, label in ai_binary_markers:
+            if marker in raw_bytes:
+                return (
+                    True,
+                    f'AI-GENERATED / SYNTHETIC IMAGE REJECTED: Detected {label} signature. AI-based and synthetic images are not allowed; please upload a real camera photograph of a river or dam.',
+                    {'rejection_reason': 'ai_generated_metadata', 'matched_signature': label}
+                )
+    except OSError:
+        pass
+
+    # 2. Known AI-generator filename pattern check
+    ai_filename_patterns = [
+        'gemini_generated', 'generated-image', 'generated_image',
+        'dall-e', 'dalle', 'midjourney', 'stable_diffusion',
+        'chatgpt_image', 'ai_generated', 'ai-generated', 'firefly_',
+    ]
+    for pat in ai_filename_patterns:
+        if pat in fname_lower:
+            return (
+                True,
+                f'AI-GENERATED IMAGE REJECTED: File matches AI-generated image signature ("{pat}"). AI-based images are not allowed.',
+                {'rejection_reason': 'ai_generated_filename', 'matched_pattern': pat}
+            )
+
+    # 3. OpenCV + NumPy Visual Forensics (catches metadata-stripped AI art, cartoons, posters)
+    resized = prep_data['resized']
+    hsv = prep_data['hsv']
+
+    # 3a. Hyper-saturation check (AI-rendered fantasy water / neon posters / cartoons)
+    high_sat_ratio = float(np.mean(hsv[:, :, 1] > 195))
+    if high_sat_ratio > 0.42:
+        return (
+            True,
+            f'AI-GENERATED / SYNTHETIC IMAGE REJECTED: Unnatural hyper-saturated color profile ({high_sat_ratio*100:.1f}% extreme saturation) indicative of AI art or graphic illustration.',
+            {'rejection_reason': 'hyper_saturated_synthetic', 'high_sat_ratio': round(high_sat_ratio, 3)}
+        )
+
+    # 3b. Flat quantized graphic / vector / screenshot check (lack of natural camera sensor noise)
+    med = cv2.medianBlur(resized, 3).astype(np.float32)
+    residual = np.abs(resized.astype(np.float32) - med)
+    noise_mean = float(np.mean(residual))
+    flat_ratio = float(np.mean(residual < 1.0))
+    if flat_ratio > 0.88 and noise_mean < 0.35:
+        return (
+            True,
+            'AI-GENERATED / SYNTHETIC IMAGE REJECTED: Flat digital graphic or synthetic rendering detected without natural camera sensor texture.',
+            {'rejection_reason': 'synthetic_flat_graphic', 'flat_ratio': round(flat_ratio, 3), 'noise_mean': round(noise_mean, 3)}
+        )
+
+    return False, 'Image passed real-camera authenticity verification.', {}
+
+
 def verify_river_scene(img_bgr, prep_data):
     """
     Rigorously verifies whether an uploaded image contains a legitimate outdoor river,
@@ -232,115 +321,65 @@ def verify_river_scene(img_bgr, prep_data):
 
 def detect_water_region(prep_data):
     """
-    Performs water body segmentation using Ultralytics YOLO11 Segmentation
-    coupled with OpenCV multi-spectral analysis and morphological processing.
+    Detects river and dam water regions using OpenCV and NumPy:
+    - Multi-color space segmentation (HSV blue/cyan, murky green, alluvial silt + LAB specularity)
+    - Sky and foliage exclusion
+    - Rippled/turbulent water-friendly Sobel & structural Canny edge filtering
+    - Morphological opening/closing & connected component selection
     """
     hsv = prep_data['hsv']
     lab = prep_data['lab']
     gray = prep_data['gray']
     h, w = prep_data['height'], prep_data['width']
-    
-    # Range 1: Clear / Blue / Cyan water
-    lower_blue = np.array([75, 25, 40])
-    upper_blue = np.array([135, 255, 245])
-    mask_blue = cv2.inRange(hsv, lower_blue, upper_blue)
-    
-    # Range 2: River green / murky sediment / natural river water
-    lower_green_brown = np.array([20, 20, 25])
-    upper_green_brown = np.array([75, 240, 240])
-    mask_green_brown = cv2.inRange(hsv, lower_green_brown, upper_green_brown)
-    
-    # Range 2b: Alluvial / silt / sunset river reflections (warm natural water tones)
+
     b_ch = prep_data['resized'][:, :, 0]
     g_ch = prep_data['resized'][:, :, 1]
     r_ch = prep_data['resized'][:, :, 2]
-    lower_alluvial = np.array([5, 18, 20])
-    upper_alluvial = np.array([35, 240, 240])
-    mask_alluvial = cv2.inRange(hsv, lower_alluvial, upper_alluvial)
+
+    # 1. Clear / Blue / Cyan water
+    mask_blue = cv2.inRange(hsv, np.array([75, 25, 40]), np.array([135, 255, 245]))
+    # 2. River green / murky sediment water
+    mask_green = cv2.inRange(hsv, np.array([20, 20, 25]), np.array([75, 240, 240]))
+    # 3. Alluvial / silt / warm river reflections
+    mask_alluvial = cv2.inRange(hsv, np.array([5, 18, 20]), np.array([35, 240, 240]))
     mask_alluvial[(r_ch.astype(int) - g_ch.astype(int)) > 30] = 0
-    
-    # Range 3: Natural river surface specularity (moderate lightness, but constrained chromaticity)
-    s_channel = hsv[:, :, 1]
-    v_channel = hsv[:, :, 2]
-    l_channel = lab[:, :, 0]
-    b_channel = lab[:, :, 2]
-    mask_specular = ((s_channel < 55) & (v_channel > 50) & (v_channel < 235) & (b_channel >= 110)).astype(np.uint8) * 255
-    
-    # Natural river water color balance:
-    is_vegetation = (g_ch > b_ch + 20) & (g_ch > r_ch + 15) & (s_channel > 40)
-    
-    # Atmospheric sky filter
+
+    # 4. Overcast / grey / specular water surface (common in monsoon reservoirs & dams)
+    s_ch, v_ch = hsv[:, :, 1], hsv[:, :, 2]
+    l_ch, lab_b = lab[:, :, 0], lab[:, :, 2]
+    mask_specular = ((s_ch < 55) & (v_ch > 50) & (v_ch < 235) & (lab_b >= 110)).astype(np.uint8) * 255
+
+    # Exclude dense green foliage & upper atmospheric sky
+    is_vegetation = (g_ch > b_ch + 20) & (g_ch > r_ch + 15) & (s_ch > 40)
     y_indices = np.arange(h)[:, None]
     is_upper_sky = (y_indices < int(h * 0.38)) & (
         ((b_ch > 175) & (b_ch > r_ch + 35)) |
-        ((l_channel > 180) & (s_channel < 25))
+        ((l_ch > 180) & (s_ch < 25))
     )
-    
-    # Texture analysis
+
+    # Rippled/turbulent water-friendly gradient & structural edge filtering
     sobel_x = cv2.Sobel(gray, cv2.CV_64F, 1, 0, ksize=3)
     sobel_y = cv2.Sobel(gray, cv2.CV_64F, 0, 1, ksize=3)
-    grad_mag = np.sqrt(sobel_x**2 + sobel_y**2)
-    smooth_texture_mask = (grad_mag < 55).astype(np.uint8) * 255
-    
-    canny_edges = cv2.Canny(gray, 35, 110)
-    kernel_edge = cv2.getStructuringElement(cv2.MORPH_RECT, (5, 3))
-    dilated_edges = cv2.dilate(canny_edges, kernel_edge, iterations=1)
-    
-    # Combine OpenCV water candidate masks
-    combined_color_mask = cv2.bitwise_or(mask_blue, cv2.bitwise_or(mask_green_brown, mask_alluvial))
-    water_candidate = cv2.bitwise_or(combined_color_mask, mask_specular)
-    
-    water_candidate[is_vegetation] = 0
-    water_candidate[is_upper_sky] = 0
-    
-    filtered_candidate = cv2.bitwise_and(water_candidate, smooth_texture_mask)
-    filtered_candidate[dilated_edges > 0] = 0
-    
-    # Morphological processing
-    kernel_open = cv2.getStructuringElement(cv2.MORPH_RECT, (5, 5))
-    opened = cv2.morphologyEx(filtered_candidate, cv2.MORPH_OPEN, kernel_open)
-    kernel_close = cv2.getStructuringElement(cv2.MORPH_RECT, (17, 7))
-    closed = cv2.morphologyEx(opened, cv2.MORPH_CLOSE, kernel_close)
-    
-    # YOLO11 Segmentation feature integration
-    yolo_res = segment_water_yolo11(prep_data['resized'], prep_data)
-    if yolo_res.get('yolo_detected') and yolo_res.get('water_mask') is not None:
-        yolo_m = yolo_res['water_mask']
-        # Fuse YOLO11 deep learning segmentation
-        closed = cv2.bitwise_or(closed, yolo_m)
-        
-    num_labels, labels, stats, centroids = cv2.connectedComponentsWithStats(closed, connectivity=8)
-    
-    water_mask = np.zeros((h, w), dtype=np.uint8)
-    largest_area = 0
-    best_label = 0
-    
-    for label in range(1, num_labels):
-        area = stats[label, cv2.CC_STAT_AREA]
-        top = stats[label, cv2.CC_STAT_TOP]
-        height_span = stats[label, cv2.CC_STAT_HEIGHT]
-        bottom = top + height_span
-        
-        if bottom >= int(h * 0.55) and area > (w * h * 0.05):
-            if area > largest_area:
-                largest_area = area
-                best_label = label
-                
-    if best_label > 0:
-        water_mask[labels == best_label] = 255
-    else:
-        water_mask = np.zeros((h, w), dtype=np.uint8)
-        largest_area = 0
+    grad_mag = np.sqrt(sobel_x ** 2 + sobel_y ** 2)
+    smooth_mask = (grad_mag < 115).astype(np.uint8) * 255
 
-    area_ratio = float(largest_area) / float(w * h)
-    
-    return {
-        'mask': water_mask,
-        'area_pixels': int(largest_area),
-        'area_ratio': round(area_ratio, 4),
-        'water_detected': bool(area_ratio >= 0.08),
-        'yolo11_info': yolo_res
-    }
+    canny_edges = cv2.Canny(gray, 100, 220)
+    dilated_edges = cv2.dilate(canny_edges, cv2.getStructuringElement(cv2.MORPH_RECT, (3, 3)), iterations=1)
+
+    combined = cv2.bitwise_or(mask_blue, cv2.bitwise_or(mask_green, mask_alluvial))
+    candidate = cv2.bitwise_or(combined, mask_specular)
+    candidate[is_vegetation] = 0
+    candidate[is_upper_sky] = 0
+
+    filtered = cv2.bitwise_and(candidate, smooth_mask)
+    filtered[dilated_edges > 0] = 0
+
+    # Morphological cleanup with horizontal river continuity bias
+    opened = cv2.morphologyEx(filtered, cv2.MORPH_OPEN, cv2.getStructuringElement(cv2.MORPH_RECT, (5, 5)))
+    closed = cv2.morphologyEx(opened, cv2.MORPH_CLOSE, cv2.getStructuringElement(cv2.MORPH_RECT, (21, 11)))
+
+    # Deep Learning Segmentation Fusion (YOLO11-Seg + PyTorch U-Net + WaterFeatureCNN)
+    return run_dl_water_segmentation(prep_data, closed)
 
 def detect_waterline(water_mask, prep_data):
     """
@@ -562,7 +601,7 @@ def create_annotated_image(prep_data, water_mask, waterline_data, reference_data
     cv2.addWeighted(hud_overlay, 0.88, img, 0.12, 0, img)
     cv2.line(img, (0, top_hud_h), (w, top_hud_h), cyan_bgr, 1)
     
-    cv2.putText(img, "RIVERGUARD AI | YOLO11 SEGMENTATION", (14, 21), 
+    cv2.putText(img, "RIVERGUARD AI | ML + DEEP LEARNING", (14, 21), 
                 cv2.FONT_HERSHEY_SIMPLEX, 0.44, cyan_bgr, 1, cv2.LINE_AA)
     
     if w >= 460:
@@ -638,8 +677,19 @@ def analyze_image(image_path, user_id=1, manual_calibration=None):
     
     # 3. Preprocessing
     prep = preprocess_image(img_bgr)
-    
-    # 3b. River Scene Verification (Anti-Hallucination Gate)
+
+    # 3a. AI-Generated & Synthetic Image Rejection Gate
+    is_ai, ai_msg, ai_meta = detect_ai_or_synthetic_image(image_path, img_bgr, prep)
+    if is_ai:
+        return {
+            'success': False,
+            'error': ai_msg,
+            'metadata': {**meta, **ai_meta},
+            'quality': quality,
+            'step': 'AI_GENERATED_IMAGE_REJECTED'
+        }
+
+    # 3b. River Scene Verification (Non-Watery Image Rejection Gate)
     is_river, river_msg, river_meta = verify_river_scene(img_bgr, prep)
     if not is_river:
         return {
@@ -686,11 +736,18 @@ def analyze_image(image_path, user_id=1, manual_calibration=None):
     # 8. Confidence Score
     confidence = calculate_confidence(waterline, water_region, quality, reference)
     
-    # 9. Flood Risk Classification
+    # 9. Flood Risk Classification (Deterministic Thresholds + Scikit-learn RandomForest ML)
     risk = classify_flood_risk(
         water_level=water_level_info.get('water_level'),
         calibration_required=water_level_info.get('calibration_required', False),
         relative_fill_ratio=water_region.get('area_ratio')
+    )
+    ml_risk = predict_flood_risk_ml(
+        water_level=water_level_info.get('water_level'),
+        area_ratio=water_region.get('area_ratio'),
+        waterline_y=waterline.get('waterline_y'),
+        image_height=prep['height'],
+        confidence=confidence
     )
     
     # 10. Create Annotated Image
@@ -735,11 +792,13 @@ def analyze_image(image_path, user_id=1, manual_calibration=None):
         'threshold': risk['threshold'],
         'image_metadata': meta,
         'quality_metrics': quality,
+        'dl_metrics': water_region.get('dl_metrics', {}),
+        'ml_classification': ml_risk,
         'ai_technologies': {
-            'water_detection': 'YOLO11 Segmentation (Ultralytics)',
-            'image_processing': 'OpenCV + NumPy + Pillow',
-            'flood_prediction': 'Scikit-learn',
-            'mathematical_analysis': 'SciPy + Pandas',
+            'deep_learning': 'PyTorch (YOLO11-Seg + U-Net + WaterFeatureCNN)',
+            'machine_learning': 'Scikit-learn (RandomForest Risk Classifier + Polynomial Ridge Forecaster)',
+            'computer_vision': 'OpenCV + NumPy',
+            'data_analytics': 'Pandas + SciPy',
             'backend': 'Python 3.12 + Flask'
         },
         'created_at': datetime.now().strftime('%Y-%m-%d %H:%M:%S')

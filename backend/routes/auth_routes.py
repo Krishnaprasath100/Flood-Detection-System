@@ -374,3 +374,48 @@ def profile():
         'user': user_dict,
         'settings': settings
     })
+
+
+@auth_bp.route('/request-clearance', methods=['POST'])
+def request_priority_clearance():
+    """
+    Sends a new user's Priority Clearance request along with their account details
+    to the Primary Administrator email (krishnaprasath720@gmail.com).
+    """
+    user_id = session.get('user_id')
+    user_email = session.get('user_email')
+
+    if not user_id and not user_email:
+        return jsonify({
+            'success': False,
+            'message': 'Please sign in first to submit a priority clearance request.'
+        }), 401
+
+    conn = get_db_connection()
+    cursor = conn.cursor()
+    if user_id:
+        cursor.execute('SELECT id, name, email, phone, role, is_verified, created_at FROM users WHERE id = ?', (user_id,))
+    else:
+        cursor.execute('SELECT id, name, email, phone, role, is_verified, created_at FROM users WHERE email = ?', (user_email,))
+    user = cursor.fetchone()
+    conn.close()
+
+    if not user:
+        return jsonify({'success': False, 'message': 'Operator account not found.'}), 404
+
+    user_dict = dict(user)
+    from backend.services.email_service import send_clearance_request_email
+    mail_result = send_clearance_request_email(user_dict)
+
+    if mail_result.get('sent_via_smtp'):
+        msg = f"Priority clearance request with your account details has been emailed to Admin ({mail_result['recipient']})."
+    else:
+        msg = f"Priority clearance request submitted for Admin ({mail_result['recipient']})."
+
+    return jsonify({
+        'success': True,
+        'message': msg,
+        'sent_via_smtp': mail_result.get('sent_via_smtp', False),
+        'recipient': mail_result.get('recipient'),
+        'smtp_note': mail_result.get('error')
+    }), 200
