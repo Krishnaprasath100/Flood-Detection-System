@@ -46,13 +46,13 @@ def create_app():
     def serve_processed(filename):
         return send_from_directory(str(Config.PROCESSED_FOLDER), filename)
 
-    # Frontend routes - serve login page first on root localhost link
+    # Frontend routes - serve animated logo landing page first on root localhost link
     @app.route('/')
     def serve_index():
         from flask import session
         if 'user_id' in session:
             return send_from_directory(str(Config.FRONTEND_DIR), 'index.html')
-        return send_from_directory(str(Config.FRONTEND_DIR), 'login.html')
+        return send_from_directory(str(Config.FRONTEND_DIR), 'splash.html')
 
     @app.route('/<path:filename>')
     def serve_frontend(filename):

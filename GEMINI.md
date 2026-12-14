@@ -54,7 +54,7 @@ python -m backend.test_suite   # Runs all 37 automated verification tests
    - **Repeated images are NOT duplicated** on disk; the existing file is reused.
    - **Rejected/invalid newly uploaded files** are automatically deleted from `backend/uploads/`.
 5. **Authentication & Admin Approval Flow:**
-   - Root `/` serves `login.html` first when unauthenticated (`index.html` once signed in).
+   - Root `/` serves the animated logo landing page (`splash.html`) first when unauthenticated, which transitions smoothly to `login.html` after ~3.5s (or immediately on clicking `Sign In →`). Serves `index.html` once signed in.
    - Includes `forgot-password.html` flow.
    - Unverified new users see the compact notice: `"Account pending approval: The Account will be approved as soon as Possible (Admin)."`
    - Pressing **`Request Mail`** on `profile.html` calls `POST /api/auth/request-clearance` and emails the new user's full details (Name, Email, Phone, ID, Role, Timestamps) via Gmail SMTP to `krishnaprasath720@gmail.com`.
