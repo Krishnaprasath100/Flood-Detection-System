@@ -1,335 +1,47 @@
-<!DOCTYPE html>
+<!doctype html>
 <html lang="en">
 <head>
-  <meta charset="UTF-8">
+  <meta charset="utf-8">
   <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
-  <meta name="theme-color" content="#0f172a">
-  <meta name="apple-mobile-web-app-capable" content="yes">
-  <meta name="mobile-web-app-capable" content="yes">
-  <title>RiverGuard AI — Smart River Surveillance &amp; Flood Defense</title>
+  <meta name="theme-color" content="#eef5fc">
+  <meta http-equiv="refresh" content="7;url=login.html">
+  <title>RiverGuard AI | Operator Access</title>
   <link rel="icon" type="image/png" href="images/favicon.png">
   <link rel="icon" type="image/svg+xml" href="images/favicon.svg">
   <link rel="apple-touch-icon" href="images/logo-192.png">
   <link rel="manifest" href="manifest.json">
   <link rel="preconnect" href="https://fonts.googleapis.com">
   <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
-  <link href="https://fonts.googleapis.com/css2?family=Plus+Jakarta+Sans:wght@600;700;800&family=Poppins:wght@400;500;600;700&display=swap" rel="stylesheet">
-  <style>
-    /* ============================================================ */
-    /* RIVERGUARD AI INTRO / SPLASH ANIMATION SCREEN                */
-    /* ============================================================ */
-    :root {
-      --font-heading: 'Canva Sans', 'Plus Jakarta Sans', 'Poppins', -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, sans-serif;
-      --font-body: 'Poppins', -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, sans-serif;
-    }
-
-    *, *::before, *::after {
-      box-sizing: border-box;
-      margin: 0;
-      padding: 0;
-    }
-
-    html, body {
-      width: 100%;
-      height: 100%;
-      overflow: hidden;
-      background: #020617;
-      font-family: var(--font-body);
-      -webkit-font-smoothing: antialiased;
-    }
-
-    .splashContainer {
-      position: fixed;
-      inset: 0;
-      width: 100vw;
-      height: 100vh;
-      height: 100dvh;
-      display: flex;
-      flex-direction: column;
-      align-items: center;
-      justify-content: center;
-      background: radial-gradient(circle at 50% 40%, #1e40af 0%, #0f172a 60%, #020617 100%);
-      color: #ffffff;
-      overflow: hidden;
-      z-index: 9999;
-      user-select: none;
-      -webkit-user-select: none;
-      cursor: pointer;
-      padding: max(env(safe-area-inset-top, 0px), 24px) 24px max(env(safe-area-inset-bottom, 0px), 24px);
-      box-sizing: border-box;
-      transition: opacity 0.35s ease;
-    }
-
-    .splashContainer.fadeOut {
-      opacity: 0;
-    }
-
-    .ambientGlow {
-      position: absolute;
-      width: 320px;
-      height: 320px;
-      border-radius: 50%;
-      background: radial-gradient(circle, rgba(56, 189, 248, 0.28) 0%, rgba(37, 99, 235, 0.15) 50%, transparent 70%);
-      filter: blur(40px);
-      animation: glowPulse 3s infinite ease-in-out;
-      pointer-events: none;
-    }
-
-    @keyframes glowPulse {
-      0%, 100% {
-        transform: scale(0.95);
-        opacity: 0.6;
-      }
-      50% {
-        transform: scale(1.15);
-        opacity: 0.95;
-      }
-    }
-
-    .stage {
-      display: flex;
-      flex-direction: column;
-      align-items: center;
-      justify-content: center;
-      text-align: center;
-      position: relative;
-      z-index: 2;
-      gap: 20px;
-    }
-
-    .logoWrapper {
-      position: relative;
-      display: flex;
-      align-items: center;
-      justify-content: center;
-    }
-
-    .rippleRing {
-      position: absolute;
-      width: 110px;
-      height: 110px;
-      border-radius: 30px;
-      border: 1.5px solid rgba(147, 197, 253, 0.45);
-      animation: ringExpand 2s infinite cubic-bezier(0.16, 1, 0.3, 1);
-      pointer-events: none;
-    }
-
-    @keyframes ringExpand {
-      0% {
-        transform: scale(0.9);
-        opacity: 0.8;
-      }
-      100% {
-        transform: scale(1.5);
-        opacity: 0;
-      }
-    }
-
-    .logoBadge {
-      width: 96px;
-      height: 96px;
-      border-radius: 26px;
-      background: #ffffff;
-      border: 2px solid rgba(147, 197, 253, 0.85);
-      box-shadow: 0 16px 36px -6px rgba(0, 0, 0, 0.5), 0 0 28px rgba(37, 99, 235, 0.4);
-      display: flex;
-      align-items: center;
-      justify-content: center;
-      animation: logoEntrance 0.9s cubic-bezier(0.175, 0.885, 0.32, 1.275) forwards;
-      position: relative;
-      z-index: 3;
-      overflow: hidden;
-    }
-
-    @keyframes logoEntrance {
-      0% {
-        opacity: 0;
-        transform: scale(0.4) rotate(-10deg);
-      }
-      60% {
-        opacity: 1;
-        transform: scale(1.08) rotate(2deg);
-      }
-      100% {
-        opacity: 1;
-        transform: scale(1) rotate(0deg);
-      }
-    }
-
-    .brandLogoImg {
-      width: 68px;
-      height: 68px;
-      object-fit: contain;
-      animation: logoGrow 1s cubic-bezier(0.16, 1, 0.3, 1) 0.2s forwards;
-      transform-origin: 50% 85%;
-      opacity: 0;
-    }
-
-    @keyframes logoGrow {
-      0% {
-        opacity: 0;
-        transform: scale(0.3);
-      }
-      70% {
-        opacity: 1;
-        transform: scale(1.1);
-      }
-      100% {
-        opacity: 1;
-        transform: scale(1);
-      }
-    }
-
-    .titleGroup {
-      display: flex;
-      flex-direction: column;
-      align-items: center;
-      gap: 6px;
-    }
-
-    .appName {
-      font-family: var(--font-heading);
-      font-size: clamp(2.4rem, 6.5vw, 3.2rem);
-      font-weight: 800;
-      letter-spacing: -0.03em;
-      margin: 0;
-      line-height: 1.1;
-      display: flex;
-      align-items: center;
-      animation: titleSlideUp 0.8s cubic-bezier(0.16, 1, 0.3, 1) 0.35s forwards;
-      opacity: 0;
-      transform: translateY(18px);
-    }
-
-    .nameRiver {
-      color: #ffffff;
-      text-shadow: 0 2px 14px rgba(0, 0, 0, 0.35);
-    }
-
-    .nameAI {
-      color: #38bdf8;
-      margin-left: 5px;
-      text-shadow: 0 2px 18px rgba(56, 189, 248, 0.45);
-    }
-
-    @keyframes titleSlideUp {
-      to {
-        opacity: 1;
-        transform: translateY(0);
-      }
-    }
-
-    .tagline {
-      font-family: var(--font-body);
-      font-size: clamp(0.88rem, 2.5vw, 1.05rem);
-      font-weight: 500;
-      color: #bae6fd;
-      letter-spacing: 0.04em;
-      margin: 0;
-      opacity: 0;
-      animation: fadeIn 0.8s ease 0.6s forwards;
-      display: flex;
-      align-items: center;
-      gap: 8px;
-    }
-
-    .taglineDot {
-      width: 5px;
-      height: 5px;
-      border-radius: 50%;
-      background: #38bdf8;
-      flex-shrink: 0;
-    }
-
-    @keyframes fadeIn {
-      to {
-        opacity: 0.9;
-      }
-    }
-
-    @media (max-width: 640px) {
-      .logoBadge {
-        width: 84px;
-        height: 84px;
-        border-radius: 22px;
-      }
-
-      .brandLogoImg {
-        width: 58px;
-        height: 58px;
-      }
-
-      .appName {
-        font-size: 2.3rem;
-      }
-
-      .tagline {
-        font-size: 0.84rem;
-      }
-    }
-  </style>
+  <link href="https://fonts.googleapis.com/css2?family=Plus+Jakarta+Sans:wght@600;700;800&family=Poppins:wght@400;500;600;700&family=IBM+Plex+Mono:wght@400;500;600&display=swap" rel="stylesheet">
+  <link rel="stylesheet" href="css/pages/splash.css">
 </head>
-<body>
-  <main
-    class="splashContainer"
-    id="splashStage"
-    role="button"
-    tabindex="0"
-    aria-label="RiverGuard AI App Splash Screen"
-  >
-    <div class="ambientGlow" aria-hidden="true"></div>
+<body class="intro-page">
+  <main class="intro-stage" id="introStage" role="button" tabindex="0" aria-label="RiverGuard AI Hydrological Surveillance Introduction">
+    <!-- Real-time 60fps Hydrological & Flood Monitoring Animation Canvas
+         (River Waves, Dam & Spillway, Staff Gauge, Solar Sensor Tower, Clouds, Birds, Surveillance Drone) -->
+    <canvas id="river-canvas" class="river-canvas" aria-hidden="true"></canvas>
 
-    <div class="stage">
-      <!-- Animated Logo Badge -->
-      <div class="logoWrapper">
-        <div class="rippleRing" aria-hidden="true"></div>
-        <div class="logoBadge">
-          <img src="images/logo.png" alt="RiverGuard AI Logo" class="brandLogoImg">
+    <!-- Clean Background-Free RiverGuard AI Brand Lockup -->
+    <section class="intro-centerpiece-clean" aria-label="RiverGuard AI — Water Level Monitoring and Flood Early Warning System">
+      <div class="intro-brand-lockup">
+        <div class="intro-emblem-wrap">
+          <img class="logo-layer-emblem" src="images/logo.png" alt="RiverGuard AI Emblem">
+          <div class="logo-layer-sheen" aria-hidden="true"></div>
+        </div>
+        <div class="intro-wordmark-wrap">
+          <h1 class="wordmark-top">RiverGuard<span>AI</span></h1>
+          <p class="wordmark-bottom">WATER LEVEL MONITORING &amp; FLOOD EARLY WARNING</p>
         </div>
       </div>
+    </section>
 
-      <!-- Animated App Name -->
-      <div class="titleGroup">
-        <h1 class="appName">
-          <span class="nameRiver">RiverGuard</span>
-          <span class="nameAI">AI</span>
-        </h1>
-        <p class="tagline">
-          <span>Water Level Monitor</span>
-          <span class="taglineDot" aria-hidden="true"></span>
-          <span>Flood Early Warning</span>
-        </p>
-      </div>
+    <!-- Bottom status bar & progress indicator -->
+    <div class="intro-footer">
+      <span>HYDROLOGICAL INTELLIGENCE</span>
+      <span>OPERATOR ACCESS <i></i></span>
     </div>
+    <div class="intro-progress" aria-hidden="true"><span></span></div>
   </main>
-
-  <script>
-    (function () {
-      const splash = document.getElementById('splashStage');
-      let redirected = false;
-
-      function navigateToApp() {
-        if (redirected) return;
-        redirected = true;
-        if (splash) splash.classList.add('fadeOut');
-        setTimeout(() => {
-          window.location.replace('login.html');
-        }, 300);
-      }
-
-      if (splash) {
-        splash.addEventListener('click', navigateToApp);
-        splash.addEventListener('keydown', (e) => {
-          if (e.key === 'Enter' || e.key === ' ') {
-            e.preventDefault();
-            navigateToApp();
-          }
-        });
-      }
-
-      // Auto-transition after intro animation completes (~2.2s)
-      setTimeout(navigateToApp, 2200);
-    })();
-  </script>
+  <script src="js/intro.js"></script>
 </body>
 </html>
